@@ -1,0 +1,12 @@
+{
+  "name": "@jobstead/counters",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
+  "dependencies": { "@jobstead/shared": "*" },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261001.0",
+    "wrangler": "^4.50.0"
+  }
+}

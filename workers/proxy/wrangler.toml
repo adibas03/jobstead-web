@@ -1,0 +1,56 @@
+# Jobstead Proxy Worker. See README "Deploy" for the one-time setup.
+name = "jobstead-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+# Never-store: no request logs, traces or logpush for this Worker.
+[observability]
+enabled = false
+logs = { enabled = false, invocation_logs = false }
+
+[vars]
+# Strict CORS: exact origin(s) of the GitHub Pages site, comma-separated.
+ALLOWED_ORIGINS = "https://adibas03.github.io"
+# Shared (free trial) provider: any OpenAI-compatible endpoint.
+# SHARED_API_KEY is a secret: `wrangler secret put SHARED_API_KEY`.
+SHARED_BASE_URL = "https://openrouter.ai/api/v1"
+SHARED_MODEL = "openai/gpt-4.1-mini"
+SHARED_MAX_TOKENS = "6000"
+# Per-user allowance, per window.
+LIMIT_WINDOW_HOURS = "3"
+LIMIT_MESSAGES = "10"
+LIMIT_RESUMES = "1"
+LIMIT_RESUME_REVISIONS = "1"
+LIMIT_COVER_LETTERS = "1"
+LIMIT_COVER_REVISIONS = "1"
+# per_message: resume + cover letter allowances refresh with every message
+#              (the message count is the binding limit).
+# per_window:  they are counted across the whole window.
+ALLOWANCE_SCOPE = "per_message"
+# The network key (IP + country) allows this many times the per-browser allowance.
+NETWORK_LIMIT_MULTIPLIER = "3"
+# Global cap: shared-key AI calls per UTC day, everyone together.
+GLOBAL_DAILY_CAP = "500"
+# Where Jobstead.md comes from.
+JOBSTEAD_REPO = "adibas03/jobstead"
+JOBSTEAD_BRANCH = "master"
+JOBSTEAD_PATH = "Jobstead.md"
+# Secrets (never in this file): SHARED_API_KEY, RL_SECRET, optional GITHUB_TOKEN.
+
+[[kv_namespaces]]
+binding = "JOBSTEAD_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[[durable_objects.bindings]]
+name = "LIMITS"
+class_name = "LimitsDO"
+
+[[durable_objects.bindings]]
+name = "COUNTERS"
+class_name = "CountersDO"
+
+# SQLite-backed Durable Objects are available on the Workers free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LimitsDO", "CountersDO"]

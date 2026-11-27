@@ -1,0 +1,96 @@
+# Builds the static site and deploys it to GitHub Pages.
+#
+# The Home page description is pulled from the Jobstead repo's README at build
+# time (brief §7A). To rebuild when that README changes (free tier only):
+#   - a daily schedule checks the README's blob hash and redeploys only if it
+#     changed since the last deploy (remembered with actions/cache), and
+#   - optionally, the Jobstead repo can send a `repository_dispatch` event of
+#     type `jobstead-readme-updated` to rebuild immediately (see README.md).
+name: Deploy site
+
+on:
+  push:
+    branches: [master]
+    paths: ['web/**', 'shared/**', 'package-lock.json', '.github/workflows/pages.yml']
+  schedule:
+    - cron: '17 5 * * *'
+  repository_dispatch:
+    types: [jobstead-readme-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  JOBSTEAD_REPO: ${{ vars.JOBSTEAD_REPO || 'adibas03/jobstead' }}
+  JOBSTEAD_BRANCH: ${{ vars.JOBSTEAD_BRANCH || 'master' }}
+
+jobs:
+  readme:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.cache.outputs.cache-hit != 'true' }}
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - id: sha
+        name: Hash of the Jobstead README
+        run: |
+          sha=$(curl -fsSL "https://api.github.com/repos/$JOBSTEAD_REPO/contents/README.md?ref=$JOBSTEAD_BRANCH" | jq -r .sha || echo unknown)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .readme-sha
+          key: readme-${{ steps.sha.outputs.sha }}
+          lookup-only: true
+
+  build:
+    needs: readme
+    # Scheduled runs only deploy when the README changed; every other trigger always deploys.
+    if: github.event_name != 'schedule' || needs.readme.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - name: Build
+        run: npm run build
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path || '/' }}
+          PUBLIC_PROXY_URL: ${{ vars.PROXY_URL }}
+          PUBLIC_COUNTERS_URL: ${{ vars.COUNTERS_URL }}
+          PUBLIC_REPO_URL: https://github.com/${{ env.JOBSTEAD_REPO }}
+          PUBLIC_WEB_REPO_URL: https://github.com/${{ github.repository }}
+          PUBLIC_THEME_DEFAULT: ${{ vars.THEME_DEFAULT || 'system' }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/dist
+      - name: Remember the README hash
+        run: echo "${{ needs.readme.outputs.sha }}" > .readme-sha
+      - uses: actions/cache/save@v4
+        with:
+          path: .readme-sha
+          key: readme-${{ needs.readme.outputs.sha }}
+        continue-on-error: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

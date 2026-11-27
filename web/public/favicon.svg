@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Jobstead</title>
+  <style>
+    .line { fill: none; stroke: #111111; stroke-width: 6; stroke-linecap: round; }
+    .cursor { fill: #111111; stroke: #111111; stroke-width: 6; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) {
+      .line { stroke: #FFFFFF; }
+      .cursor { fill: #FFFFFF; stroke: #FFFFFF; }
+    }
+  </style>
+  <path class="line" d="M12,18 H52 M12,32 H52 M12,46 H28"/>
+  <path class="cursor" d="M38,41 h6 v10 h-6 Z"/>
+</svg>

@@ -1,0 +1,68 @@
+---
+import Base from '../layouts/Base.astro';
+import Logo from '../components/Logo.astro';
+import ThemeToggle from '../components/ThemeToggle';
+import StayNote from '../components/StayNote';
+import HomeCta from '../components/HomeCta';
+import Totals from '../components/Totals';
+import ChatApp from '../components/ChatApp';
+import { PRIVACY_URL, WEB_REPO_URL } from '../lib/config';
+// Built at deploy time from Jobstead's README (scripts/fetch-readme.mjs). Never fetched by the browser.
+import readme from '../generated/readme.json';
+
+const title = 'Jobstead: Check job fit before tailoring your resume';
+const description =
+  'Know if a job is worth applying to before you tailor your resume. Jobstead checks the fit, says when to skip, and helps you apply well.';
+---
+<Base title={title} description={description}>
+  <div id="home" class="home">
+    <header class="site-header">
+      <a href={import.meta.env.BASE_URL} aria-label="Jobstead home" style="display:flex">
+        <Logo height={32} />
+      </a>
+      <span class="spacer"></span>
+      <a href={WEB_REPO_URL} target="_blank" rel="noopener noreferrer">github</a>
+      <ThemeToggle client:load />
+    </header>
+    <StayNote client:load />
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="gutter" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+        <div class="hero-body">
+          <h1 id="hero-title"><span class="hash" aria-hidden="true"># </span>Know if a job is worth applying to before you tailor your resume.</h1>
+          <p class="sub">Get an honest read: apply, skip, it's your call.</p>
+          <HomeCta client:load />
+        </div>
+      </section>
+      <Totals client:idle />
+      <section class="about" aria-labelledby="about-title">
+        <h2 id="about-title"><span class="hash" aria-hidden="true">## </span>What is Jobstead?</h2>
+        <p class="lead">{readme.intro}</p>
+        <div class="cols">
+          <section>
+            <h3><span class="hash" aria-hidden="true">### </span>The problem it solves</h3>
+            <p>{readme.problem}</p>
+          </section>
+          <section>
+            <h3><span class="hash" aria-hidden="true">### </span>Who it is for</h3>
+            <p>{readme.who}</p>
+          </section>
+          <section>
+            <h3><span class="hash" aria-hidden="true">### </span>Honest by design</h3>
+            <p>{readme.honesty}</p>
+          </section>
+          <section>
+            <h3><span class="hash" aria-hidden="true">### </span>Use the file yourself</h3>
+            <ol>{readme.steps.map((s: string) => <li>{s}</li>)}</ol>
+          </section>
+        </div>
+        <p class="caveat">{readme.caveat} <a href={readme.repo}>Read more in the Jobstead repository</a></p>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <span>Jobstead is a markdown file you can run in your own AI chat. This page is a free demo.</span>
+      <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">privacy</a>
+    </footer>
+  </div>
+  <ChatApp client:only="solid-js" />
+</Base>

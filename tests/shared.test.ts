@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import {
+  deriveCounters,
+  expandNewEvent,
+  expandResolution,
+  extractTags,
+  TagStripper,
+  extractExport,
+  EXPORT_BEGIN,
+  EXPORT_END,
+  type RawSnapshot,
+} from '../shared/src';
+import { scanHistory, toCounterEvents } from '../workers/proxy/src/events';
+
+const snap = (counts: RawSnapshot['counts']): RawSnapshot => ({ schema: 1, generated_at: 'x', counts });
+
+describe('deriveCounters (read-time clamp)', () => {
+  it('sums real buckets plus genuine unknown', () => {
+    const d = deriveCounters(
+      snap({
+        by_applicant_country: { NGA: { reviewed: 3 }, USA: { reviewed: 2 }, unknown: { reviewed: 4 }, unknown_resolved: { reviewed: 1 } },
+      }),
+    );
+    // 3 + 2 real (1 of them came from a resolution) + (4 - 1) genuine unknown = 8
+    expect(d.totals.reviewed).toBe(8);
+    expect(d.dimensions.by_applicant_country.genuine_unknown.reviewed).toBe(3);
+  });
+
+  it('never goes negative or inflates when resolved > unknown', () => {
+    const d = deriveCounters(
+      snap({ by_applicant_country: { NGA: { reviewed: 1 }, unknown: { reviewed: 1 }, unknown_resolved: { reviewed: 5 } } }),
+    );
+    expect(d.dimensions.by_applicant_country.genuine_unknown.reviewed).toBeUndefined();
+    expect(d.totals.reviewed).toBe(1);
+  });
+
+  it('threshold hides small buckets but keeps totals true', () => {
+    const d = deriveCounters(snap({ by_applicant_country: { NGA: { reviewed: 1 }, USA: { reviewed: 9 } } }), 5);
+    expect(Object.keys(d.dimensions.by_applicant_country.buckets)).toEqual(['USA']);
+    expect(d.totals.reviewed).toBe(10);
+  });
+
+  it('handles empty / missing data', () => {
+    expect(deriveCounters(null).totals.reviewed).toBe(0);
+  });
+});
+
+describe('event expansion', () => {
+  it('a new event touches exactly one bucket per dimension, unknown when unclassifiable', () => {
+    const ops = expandNewEvent({ outcome: 'reviewed', values: { applicant_country: 'nga', applicant_level: 'Wizard' } });
+    expect(ops).toEqual([
+      { dim: 'applicant_country', bucket: 'NGA', outcome: 'reviewed' },
+      { dim: 'applicant_level', bucket: 'unknown', outcome: 'reviewed' },
+      { dim: 'job_country', bucket: 'unknown', outcome: 'reviewed' },
+    ]);
+  });
+  it('a resolution expands into the pair for each resolved dimension only', () => {
+    const pairs = expandResolution({ outcome: 'reviewed', values: { applicant_country: 'NGA' }, resolves: ['applicant_country'] });
+    expect(pairs).toEqual([
+      {
+        real: { dim: 'applicant_country', bucket: 'NGA', outcome: 'reviewed' },
+        resolved: { dim: 'applicant_country', bucket: 'unknown_resolved', outcome: 'reviewed' },
+      },
+    ]);
+  });
+});
+
+describe('tags', () => {
+  it('strips tags split across chunks and keeps text', () => {
+    const s = new TagStripper();
+    let out = '';
+    for (const ch of ['Hello <', '!-- event:reviewed;role:r1;', 'applicant_country:NGA;url:https://x.io/a?b=1 --', '> world']) out += s.push(ch);
+    out += s.flush();
+    expect(out).toBe('Hello  world');
+    const [t] = s.drain();
+    expect(t.event).toBe('reviewed');
+    expect(t.values.applicant_country).toBe('NGA');
+    expect(t.url).toBe('https://x.io/a?b=1');
+  });
+  it('removes non-event comments and ignores unknown events', () => {
+    const r = extractTags('a<!-- hi -->b<!--event:applied;role:r1-->c');
+    expect(r.text).toBe('abc');
+    expect(r.tags).toEqual([]); // applied only comes from the buttons
+  });
+  it('keeps a lone < as text', () => {
+    const s = new TagStripper();
+    expect(s.push('1 < 2') + s.flush()).toBe('1 < 2');
+  });
+});
+
+describe('history dedupe and resolution filtering', () => {
+  const hist = [
+    { role: 'user' as const, content: 'posting' },
+    { role: 'assistant' as const, content: 'ok <!--event:reviewed;role:r1;applicant_country:unknown;job_country:DEU-->' },
+  ];
+  it('drops a repeated event for the same role', () => {
+    const { tags } = extractTags('<!--event:reviewed;role:r1;applicant_country:NGA-->');
+    expect(toCounterEvents(tags, scanHistory(hist))).toEqual([]);
+  });
+  it('accepts a resolution only for dimensions that were unknown, once', () => {
+    const { tags } = extractTags(
+      '<!--event:reviewed;role:r1;applicant_country:NGA;job_country:FRA;resolved_from_unknown:true-->' +
+        '<!--event:reviewed;role:r1;applicant_country:NGA;resolved_from_unknown:applicant_country-->',
+    );
+    const ev = toCounterEvents(tags, scanHistory(hist));
+    expect(ev).toHaveLength(1);
+    expect(ev[0].resolves).toEqual(['applicant_country']); // job_country was never unknown
+  });
+  it('ignores a resolution with nothing to resolve', () => {
+    const { tags } = extractTags('<!--event:skip_recommended;role:r9;applicant_country:NGA;resolved_from_unknown:true-->');
+    expect(toCounterEvents(tags, scanHistory(hist))).toEqual([]);
+  });
+  it('revisions never count', () => {
+    const { tags } = extractTags('<!--event:resume_generated;role:r1;revision:true-->');
+    expect(toCounterEvents(tags, scanHistory(hist))).toEqual([]);
+  });
+});
+
+describe('extractExport', () => {
+  it('pulls the file between markers and strips a fence', () => {
+    const body = '# Jobstead\n' + 'x'.repeat(300);
+    expect(extractExport(`${EXPORT_BEGIN}\n\`\`\`markdown\n${body}\n\`\`\`\n${EXPORT_END}\nSaved.`)).toBe(body + '\n');
+    expect(extractExport('no markers')).toBeNull();
+  });
+});

@@ -20,7 +20,7 @@
  * user data handled under the file's own merge rules, never as a replacement
  * for the protocol.
  */
-import { EXPORT_BEGIN, EXPORT_END, type FeedbackChoice } from '@jobstead/shared';
+import { EXPORT_BEGIN, EXPORT_END, LEVELS, UNKNOWN, type FeedbackChoiceEntry } from '@jobstead/shared';
 import type { ResolvedFile } from './jobstead';
 
 export const GUARD = `# Operating frame: Jobstead web app (highest priority)
@@ -58,7 +58,7 @@ NAME, and when to emit it:
 Keys (include all that apply):
 - role: an id you assign per role, in order (r1, r2, ...). Reuse the same id in every tag about that role.
 - applicant_country: ISO 3166-1 alpha-3 code of the country the applicant lives in, or unknown.
-- applicant_level: exactly one of intern, entry, mid, senior, lead, manager, executive, or unknown.
+- applicant_level: exactly one of ${LEVELS.join(', ')}, or ${UNKNOWN}.
 - job_country: alpha-3 code of the country the role is based in (for remote roles, the country it is tied to), or unknown.
 - company, title, url: the role's company, job title, and posting URL when known. Never put ; or --> inside a value.
 
@@ -121,7 +121,7 @@ export function allowanceNote(opts: {
   return parts.join('\n');
 }
 
-export function exportInstruction(today: string, choices: FeedbackChoice[]): string {
+export function exportInstruction(today: string, choices: FeedbackChoiceEntry[]): string {
   const lines = choices.map(
     (c) => `- ${c.company ?? 'Unknown company'}, ${c.title ?? 'unknown title'} (role ${c.role}): the user marked "I ${c.choice}".`,
   );

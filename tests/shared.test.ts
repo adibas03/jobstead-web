@@ -123,3 +123,13 @@ describe('extractExport', () => {
     expect(extractExport('no markers')).toBeNull();
   });
 });
+
+describe('guard prompt stays in step with the counter names', () => {
+  it('documents every model outcome, dimension and level', async () => {
+    const { GUARD } = await import('../workers/proxy/src/guard');
+    const { MODEL_OUTCOMES, DIMENSIONS, LEVELS } = await import('../shared/src');
+    for (const o of MODEL_OUTCOMES) expect(GUARD).toContain(`- ${o}:`);
+    for (const d of DIMENSIONS) expect(GUARD).toContain(`- ${d}:`);
+    for (const l of LEVELS) expect(GUARD).toContain(l);
+  });
+});

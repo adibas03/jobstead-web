@@ -14,43 +14,67 @@
  * Everything is increment-only. There are no decrements in this codebase.
  */
 
-export const OUTCOMES = [
-  'reviewed',
-  'skipped',
-  'skip_recommended',
-  'applied',
-  'apply_recommended',
-  'resume_generated',
-  'cover_letter_generated',
-  'file_downloaded',
-] as const;
-export type Outcome = (typeof OUTCOMES)[number];
+/** Every countable outcome. The single source for outcome names: the type,
+ * the list and the narrower groups below all derive from this object. */
+export const OUTCOME = {
+  reviewed: 'reviewed',
+  skipped: 'skipped',
+  skip_recommended: 'skip_recommended',
+  applied: 'applied',
+  apply_recommended: 'apply_recommended',
+  resume_generated: 'resume_generated',
+  cover_letter_generated: 'cover_letter_generated',
+  file_downloaded: 'file_downloaded',
+} as const;
+export type Outcome = (typeof OUTCOME)[keyof typeof OUTCOME];
+export const OUTCOMES: readonly Outcome[] = Object.values(OUTCOME);
 
 /** Outcomes the model may emit as tags. `applied`/`skipped` come only from the
  * feedback buttons; `file_downloaded` only from a completed export. */
-export const MODEL_OUTCOMES: readonly Outcome[] = [
-  'reviewed',
-  'skip_recommended',
-  'apply_recommended',
-  'resume_generated',
-  'cover_letter_generated',
-];
+export const MODEL_OUTCOMES = [
+  OUTCOME.reviewed,
+  OUTCOME.skip_recommended,
+  OUTCOME.apply_recommended,
+  OUTCOME.resume_generated,
+  OUTCOME.cover_letter_generated,
+] as const satisfies readonly Outcome[];
 
-export const DIMENSIONS = ['applicant_country', 'applicant_level', 'job_country'] as const;
-export type Dimension = (typeof DIMENSIONS)[number];
+/** Outcomes the "I applied / I skipped" buttons can record. */
+export const FEEDBACK_CHOICES = [OUTCOME.applied, OUTCOME.skipped] as const satisfies readonly Outcome[];
+export type FeedbackChoice = (typeof FEEDBACK_CHOICES)[number];
+export const isFeedbackChoice = (v: unknown): v is FeedbackChoice =>
+  (FEEDBACK_CHOICES as readonly unknown[]).includes(v);
 
-/** Map key used in storage and snapshots, e.g. `by_applicant_country`. */
+/** Counter dimensions. Never crossed with each other (see header). */
+export const DIMENSION = {
+  applicant_country: 'applicant_country',
+  applicant_level: 'applicant_level',
+  job_country: 'job_country',
+} as const;
+export type Dimension = (typeof DIMENSION)[keyof typeof DIMENSION];
+export const DIMENSIONS: readonly Dimension[] = Object.values(DIMENSION);
+
+/** Facts about the applicant: conversation-wide, unlike the per-role job country. */
+export const APPLICANT_DIMENSIONS = [
+  DIMENSION.applicant_country,
+  DIMENSION.applicant_level,
+] as const satisfies readonly Dimension[];
+
+/** The dimension the headline totals are read from. Any would do: each
+ * dimension sums to the true event total by construction. */
+export const HEADLINE_DIMENSION: Dimension = DIMENSION.applicant_country;
+
 export const dimKey = (d: Dimension) => `by_${d}` as const;
 
 /** Closed applicant-level enum (brief §6.3). Never free text. */
 export const LEVELS = ['intern', 'entry', 'mid', 'senior', 'lead', 'manager', 'executive'] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const UNKNOWN = 'unknown';
-export const UNKNOWN_RESOLVED = 'unknown_resolved';
+export const UNKNOWN = 'unknown' as const;
+export const UNKNOWN_RESOLVED = 'unknown_resolved' as const;
 
 /** Sentinel buckets that are not "real" values. */
-const SPECIAL = new Set([UNKNOWN, UNKNOWN_RESOLVED]);
+const SPECIAL: ReadonlySet<string> = new Set([UNKNOWN, UNKNOWN_RESOLVED]);
 
 /** ISO 3166-1 alpha-3 shape check. We accept any three upper-case letters
  * rather than shipping a country table; anything else becomes `unknown`. */
@@ -60,7 +84,7 @@ export const isAlpha3 = (v: string) => /^[A-Z]{3}$/.test(v);
 export function bucketFor(dim: Dimension, raw: string | undefined): string {
   if (!raw) return UNKNOWN;
   const v = raw.trim();
-  if (dim === 'applicant_level') {
+  if (dim === DIMENSION.applicant_level) {
     const l = v.toLowerCase();
     return (LEVELS as readonly string[]).includes(l) ? l : UNKNOWN;
   }
@@ -139,10 +163,9 @@ export function deriveCounters(raw: RawSnapshot | null | undefined, threshold = 
     dimensions[dimKey(d)] = view;
   }
 
-  // Each dimension independently sums to the true event total. We read the
-  // headline from applicant_country; the others are equal by construction
-  // (each event touches exactly one bucket per dimension).
-  const head = dimensions[dimKey('applicant_country')];
+  // Each dimension independently sums to the true event total, so the
+  // headline can come from any one of them (see HEADLINE_DIMENSION).
+  const head = dimensions[dimKey(HEADLINE_DIMENSION)];
   const totals = Object.fromEntries(OUTCOMES.map((o) => [o, n(head?.total[o])])) as Record<Outcome, number>;
 
   return {

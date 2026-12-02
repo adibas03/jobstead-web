@@ -2,6 +2,7 @@
  * Wire contract between the web app and the Proxy Worker.
  * Kept in one file so both sides change together.
  */
+import type { FeedbackChoice, Outcome } from './counters';
 
 /** Bump when the consent copy changes, so browsers ask again. */
 export const CONSENT_VERSION = '1';
@@ -19,11 +20,12 @@ export interface WireMessage {
   content: string | ContentPart[];
 }
 
-export interface FeedbackChoice {
+/** One "I applied / I skipped" choice, folded into the exported file. */
+export interface FeedbackChoiceEntry {
   role: string;
   company?: string;
   title?: string;
-  choice: 'applied' | 'skipped';
+  choice: FeedbackChoice;
 }
 
 export interface ChatRequest {
@@ -36,7 +38,7 @@ export interface ChatRequest {
   /** BYOK model name. The key and base URL travel in headers. */
   model?: string;
   /** Export only: "I applied/skipped" choices to fold into the file. */
-  choices?: FeedbackChoice[];
+  choices?: FeedbackChoiceEntry[];
 }
 
 export interface Allowance {
@@ -70,7 +72,7 @@ export interface Status {
 
 /** Event pushed to the browser for every tag the Worker stripped. */
 export interface TagEvent {
-  event: string;
+  event: Outcome;
   role?: string;
   company?: string;
   title?: string;

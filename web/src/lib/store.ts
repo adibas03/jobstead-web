@@ -7,7 +7,7 @@
  */
 import { createMemo, createRoot, createSignal } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
-import { CONSENT_VERSION, extractExport, type FeedbackChoice, type Status, type TagEvent, type WireMessage } from '@jobstead/shared';
+import { CONSENT_VERSION, extractExport, OUTCOME, type FeedbackChoice, type FeedbackChoiceEntry, type Outcome, type Status, type TagEvent, type WireMessage } from '@jobstead/shared';
 import { fetchStatus, sendFeedback, streamChat, type Byok } from './api';
 import type { Attachment } from './files';
 import { ls, uid } from './storage';
@@ -37,7 +37,7 @@ export interface RoleInfo {
   token?: string;
   /** The reply that shows the buttons for this role. */
   msgId?: string;
-  choice?: 'applied' | 'skipped';
+  choice?: FeedbackChoice;
   choosing?: boolean;
   choiceError?: boolean;
 }
@@ -310,7 +310,7 @@ async function run(userId: string) {
 }
 
 // --------------------------------------------------------- roles / tags ----
-const STATUS_FOR: Record<string, TrackerStatus | undefined> = {
+const STATUS_FOR: Partial<Record<Outcome, TrackerStatus>> = {
   reviewed: 'Reviewed',
   apply_recommended: 'Apply rec.',
   skip_recommended: 'Skip rec.',
@@ -350,14 +350,14 @@ function saveRole(role: string) {
   }).then(() => setTrackerTick((n) => n + 1));
 }
 
-export async function choose(role: string, choice: 'applied' | 'skipped') {
+export async function choose(role: string, choice: FeedbackChoice) {
   const r = s.roles[role];
   if (!r?.token || r.choice || r.choosing) return;
   set('roles', role, { choosing: true, choiceError: false });
   // No AI call and no message used: just an anonymous +1.
   const ok = await sendFeedback(r.token, choice);
   if (ok) {
-    set('roles', role, { choice, choosing: false, status: choice === 'applied' ? 'Applied' : 'Skipped' });
+    set('roles', role, { choice, choosing: false, status: choice === OUTCOME.applied ? 'Applied' : 'Skipped' });
     saveRole(role);
     say(`Recorded: you ${choice}.`);
   } else {
@@ -412,7 +412,7 @@ export async function download() {
   }
   set('download', 'working');
   say('Preparing your file…');
-  const choices: FeedbackChoice[] = Object.values(s.roles)
+  const choices: FeedbackChoiceEntry[] = Object.values(s.roles)
     .filter((r) => r.choice)
     .map((r) => ({ role: r.role, company: r.company, title: r.title, choice: r.choice! }));
   let text = '';

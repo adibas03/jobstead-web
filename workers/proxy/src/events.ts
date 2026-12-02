@@ -10,6 +10,8 @@
  * and the read-time clamp still apply on top.
  */
 import {
+  APPLICANT_DIMENSIONS,
+  DIMENSION,
   DIMENSIONS,
   bucketFor,
   extractTags,
@@ -100,7 +102,7 @@ export function roleValues(
     for (const d of DIMENSIONS) {
       if (bucketFor(d, t.values[d]) === UNKNOWN) continue;
       // Applicant facts are conversation-wide; the job country is per role.
-      if (d === 'job_country' && t.role !== role) continue;
+      if (d === DIMENSION.job_country && t.role !== role) continue;
       v[d] = t.values[d];
     }
   }
@@ -113,7 +115,7 @@ export function latestApplicant(messages: WireMessage[]): Partial<Record<Dimensi
   for (const m of messages) {
     if (m.role !== 'assistant' || typeof m.content !== 'string') continue;
     for (const t of extractTags(m.content).tags) {
-      for (const d of ['applicant_country', 'applicant_level'] as const) {
+      for (const d of APPLICANT_DIMENSIONS) {
         if (bucketFor(d, t.values[d]) !== UNKNOWN) v[d] = t.values[d];
       }
     }

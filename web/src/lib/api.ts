@@ -8,6 +8,7 @@ import {
   type ApiError,
   type ChatRequest,
   type DerivedCounters,
+  type FeedbackChoice,
   type Status,
   type TagEvent,
 } from '@jobstead/shared';
@@ -61,7 +62,7 @@ export async function fetchModels(byok: Pick<Byok, 'baseUrl' | 'key'>): Promise<
   return ((await r.json()) as { models: string[] | null }).models;
 }
 
-export async function sendFeedback(token: string, choice: 'applied' | 'skipped'): Promise<boolean> {
+export async function sendFeedback(token: string, choice: FeedbackChoice): Promise<boolean> {
   try {
     const r = await fetch(`${PROXY_URL}/v1/feedback`, {
       method: 'POST',

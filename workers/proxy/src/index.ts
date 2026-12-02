@@ -26,16 +26,18 @@ import {
   HEADER_CLIENT,
   HEADER_CONSENT,
   HEADER_SESSION,
+  OUTCOME,
   TagStripper,
   extractExport,
   formatTag,
+  isFeedbackChoice,
   type ApiError,
   type ChatRequest,
   type ContentPart,
   type CounterEvent,
   type ErrorCode,
   type EventTag,
-  type FeedbackChoice,
+  type FeedbackChoiceEntry,
   type Status,
   type TagEvent,
   type WireMessage,
@@ -293,7 +295,7 @@ app.post('/v1/chat', async (c) => {
           coverRevLeft: Math.max(0, lim.coverRevisions - u.cover_rev),
         }),
   });
-  const choices = Array.isArray(body.choices) ? (body.choices.slice(0, 100) as FeedbackChoice[]) : [];
+  const choices = Array.isArray(body.choices) ? (body.choices.slice(0, 100) as FeedbackChoiceEntry[]) : [];
   const upstream: unknown[] = [{ role: 'system', content: system }, ...messages];
   if (mode === 'export') upstream.push({ role: 'user', content: exportInstruction(today, sanitizeChoices(choices)) });
 
@@ -399,10 +401,10 @@ app.post('/v1/chat', async (c) => {
   });
 });
 
-function sanitizeChoices(list: FeedbackChoice[]): FeedbackChoice[] {
+function sanitizeChoices(list: FeedbackChoiceEntry[]): FeedbackChoiceEntry[] {
   const s = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').slice(0, 200) : undefined);
   return list
-    .filter((x) => x && (x.choice === 'applied' || x.choice === 'skipped'))
+    .filter((x) => x && isFeedbackChoice(x.choice))
     .map((x) => ({ role: s(x.role) ?? '?', company: s(x.company), title: s(x.title), choice: x.choice }));
 }
 
@@ -429,7 +431,7 @@ async function tagEvent(secret: string, t: EventTag, history: WireMessage[], soF
   };
   // Buttons show for skip_recommended or a (non-revision) resume. A resolution
   // of either re-issues the token with better values.
-  if ((t.event === 'skip_recommended' || t.event === 'resume_generated') && !t.revision) {
+  if ((t.event === OUTCOME.skip_recommended || t.event === OUTCOME.resume_generated) && !t.revision) {
     const payload: FeedbackToken = { r: t.role ?? '-', v: roleValues(history, soFar, t.role), n: randomId(), e: Date.now() + FEEDBACK_TTL };
     ev.feedback_token = await sign(secret, payload);
   }
@@ -444,7 +446,7 @@ app.post('/v1/feedback', async (c) => {
   } catch {
     return fail(c, 'bad_request', 'Invalid JSON.', 400);
   }
-  const choice = body.choice === 'applied' || body.choice === 'skipped' ? body.choice : null;
+  const choice = isFeedbackChoice(body.choice) ? body.choice : null;
   const p = body.token && choice ? await verify<FeedbackToken>(c.env.RL_SECRET!, body.token) : null;
   if (!p || !choice || p.e < Date.now()) return fail(c, 'bad_request', 'Invalid or expired choice.', 400);
   // Single use: one choice per role-event, no AI call, no message used.

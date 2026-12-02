@@ -53,7 +53,7 @@ export function parseTagBody(body: string): EventTag | null {
   const m = /^event\s*:\s*([a-z_]+)$/i.exec(head.trim());
   if (!m) return null;
   const event = m[1].toLowerCase() as Outcome;
-  if (!MODEL_OUTCOMES.includes(event)) return null;
+  if (!(MODEL_OUTCOMES as readonly string[]).includes(event)) return null;
 
   const tag: EventTag = { event, values: {} };
   for (const p of parts) {

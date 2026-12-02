@@ -22,14 +22,14 @@ This is a **try-it demo**. The real product is the file itself, run in your own 
 | Layer | Choice | Why |
 |---|---|---|
 | Site | **Astro** (static output) | The Home page, including the README-sourced description and SEO tags, ships as plain HTML. The interactive parts are islands, so only the chat loads JavaScript. It exports straight to GitHub Pages. |
-| Interactive UI | **Solid** | Fine-grained reactivity with a very small runtime and no virtual DOM. A streaming chat updates one text node per frame rather than re-rendering a tree. It's new to the author (who has used React and Svelte), it's well maintained, and it plugs into Astro with an official integration. |
+| Interactive UI | **Solid** | Fine-grained reactivity with a very small runtime and no virtual DOM. A streaming chat updates one text node per frame rather than re-rendering a tree. It plugs into Astro with an official integration. |
 | Markdown | **markdown-it** | The standard, maintained CommonMark renderer. Raw HTML and images are disabled for safety. |
 | PDF / DOCX text | **pdf.js**, **mammoth** | Both mature and maintained. Loaded only when such a file is attached. |
 | Worker router | **Hono** | Tiny and Workers-native. The counters Worker is small enough to need no router. |
 | State | **Durable Objects (SQLite)** + **KV** | Durable Objects give exact, atomic counters and rate limits on the free plan. KV caches the public Jobstead file and the counter snapshot. See ARCHITECTURE.md for why counters aren't in KV. |
 | Fonts | **@fontsource** IBM Plex Mono / Sans | The design's fonts, self-hosted, so visitors make no request to a font CDN. |
 
-All free tier: GitHub Pages, GitHub Actions, Cloudflare Workers Free (with free SQLite Durable Objects, KV and Cron Triggers).
+GitHub Pages, GitHub Actions, Cloudflare Workers Free (with free SQLite Durable Objects, KV and Cron Triggers).
 
 ## Run it locally
 

@@ -2,7 +2,7 @@
 
 This page describes exactly what the Jobstead web demo does with data. It matches the code in this repository; where a claim depends on code, the file is named so you can check it.
 
-**Short version:** your messages, uploads and (if you use one) your API key pass through our server to the AI provider for one request and are never stored, logged or retained. We keep only anonymous totals (country, job level band, counts of outcomes) and short-lived, one-way-hashed rate-limit counters.
+**Short version:** your messages, uploads and (if you use one) your API key pass through our server to the AI provider per request and are never stored, logged or retained. We keep only anonymous totals (country, job level band, counts of outcomes) and short-lived, one-way-hashed rate-limit counters.
 
 The operator of a deployment is a **transient data processor** for the content that passes through, on both the free trial and the bring-your-own-key path. This is mitigated by never storing anything and keeping aggregate counts only. If you run your own deployment, you are that operator.
 
@@ -20,6 +20,7 @@ Your choice is remembered in this browser (`localStorage`, `jobstead.consent`) w
 | Uploaded files (PDF/DOCX text is extracted in your browser; images are sent as image data) | Browser | Proxy Worker, then the AI provider | **No** |
 | Your own API key, base URL and model (own-key path) | Browser (header) | Proxy Worker, then **your** endpoint only | **No** |
 | The export request behind **Download my file**, including your "I applied / I skipped" choices | Browser | Proxy Worker, then the AI provider | **No** |
+| Pressing **I applied** or **I skipped**: your choice plus a signed token the server issued earlier (role id and the coarse country/level values from §4.1) | Browser | Proxy Worker only. **Not sent to the AI provider** | Only as an anonymous +1 to the counters (§4.1); the token's one-time code is kept until it expires (§4.2) |
 
 - **Free trial:** the AI provider is the one the operator configured (`SHARED_BASE_URL` in `workers/proxy/wrangler.toml`). The operator's key is a Worker secret and never reaches your browser.
 - **Your own key:** the key arrives in a request header, is placed in the `Authorization` header of a single outbound request to your base URL, and is dropped when the request ends. It is never assigned to global state, cached, written to storage or logged (`workers/proxy/src/provider.ts`, `workers/proxy/src/index.ts`). Your browser keeps it in this tab's memory only: closing or reloading the tab forgets it.

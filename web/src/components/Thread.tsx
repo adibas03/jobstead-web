@@ -96,9 +96,7 @@ function User(props: { m: Msg }) {
       <div class="bubble">
         <span class="sr-only">You:</span>
         {props.m.text}
-        <Show when={props.m.attachment}>
-          <span class="att">{props.m.attachment!.name}</span>
-        </Show>
+        <For each={props.m.attachments ?? []}>{(a) => <span class="att">{a.name}</span>}</For>
       </div>
       <Show when={props.m.state === 'not_sent'}>
         <span class="tagline">Not sent</span>

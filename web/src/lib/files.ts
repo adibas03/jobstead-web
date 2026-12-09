@@ -12,6 +12,10 @@ export const ACCEPT_LABEL = 'PDF, DOCX, TXT, MD, PNG, JPG or WEBP';
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_DOC = 15 * 1024 * 1024;
 const MAX_TEXT_CHARS = 120_000;
+/** Files per message. */
+export const MAX_FILES = 5;
+/** Combined size of one message's attachments as sent (base64 images count at their encoded size). The proxy refuses requests over 12 MB. */
+const MAX_TOTAL_CHARS = 8 * 1024 * 1024;
 
 export interface Attachment {
   name: string;
@@ -19,6 +23,13 @@ export interface Attachment {
 }
 
 export class AttachmentError extends Error {}
+
+/** Characters an attachment adds to the request. */
+const sizeOf = (a: Attachment) => a.parts.reduce((n, p) => n + (p.type === 'text' ? p.text.length : p.image_url.url.length), 0);
+
+/** True when adding `next` keeps the message's attachments within the combined size limit. */
+export const fitsWith = (current: Attachment[], next: Attachment) =>
+  current.reduce((n, a) => n + sizeOf(a), sizeOf(next)) <= MAX_TOTAL_CHARS;
 
 const ext = (name: string) => name.toLowerCase().split('.').pop() ?? '';
 

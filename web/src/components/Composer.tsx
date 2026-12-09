@@ -1,6 +1,6 @@
-import { Show, createSignal, onCleanup } from 'solid-js';
-import { ACCEPT, ACCEPT_LABEL, AttachmentError, isAccepted, readAttachment } from '../lib/files';
-import { say, send, setAttachment, setDraft, state } from '../lib/store';
+import { For, Show, createSignal, onCleanup } from 'solid-js';
+import { ACCEPT, ACCEPT_LABEL, AttachmentError, MAX_FILES, fitsWith, isAccepted, readAttachment } from '../lib/files';
+import { addAttachment, removeAttachment, say, send, setDraft, state } from '../lib/store';
 import { IconAttach, IconMic, IconSend } from './Icons';
 import { Tip } from './Tip';
 
@@ -31,7 +31,7 @@ export default function Composer() {
   let rec: Rec | null = null;
   let base = '';
 
-  const canSend = () => (!!state.draft.trim() || !!state.attachment) && !state.busy && !reading();
+  const canSend = () => (!!state.draft.trim() || state.attachments.length > 0) && !state.busy && !reading();
 
   const grow = () => {
     input.style.height = 'auto';
@@ -45,23 +45,41 @@ export default function Composer() {
     queueMicrotask(grow);
   };
 
-  const pick = async (file: File | undefined) => {
+  /** Read the picked files one by one; a file that fails is reported and the rest still attach. */
+  const pick = async (list: FileList | null) => {
+    const files = [...(list ?? [])];
     fileInput.value = '';
-    if (!file) return;
+    if (!files.length) return;
     setFileError('');
-    if (!isAccepted(file)) {
-      setFileError(`${file.name} isn't supported. Attach a ${ACCEPT_LABEL} file.`);
-      return;
-    }
+    const errors: string[] = [];
+    const added: string[] = [];
+    const unsupported = (name: string) => `${name} isn't supported. Attach a ${ACCEPT_LABEL} file.`;
     setReading(true);
-    try {
-      setAttachment(await readAttachment(file));
-      say(`${file.name} attached.`);
-    } catch (e) {
-      setFileError(e instanceof AttachmentError && e.message !== 'type' ? e.message : `${file.name} isn't supported. Attach a ${ACCEPT_LABEL} file.`);
-    } finally {
-      setReading(false);
+    for (const file of files) {
+      if (state.attachments.length >= MAX_FILES) {
+        errors.push(`You can attach up to ${MAX_FILES} files per message.`);
+        break;
+      }
+      if (state.attachments.some((a) => a.name === file.name)) continue; // same file picked twice
+      if (!isAccepted(file)) {
+        errors.push(unsupported(file.name));
+        continue;
+      }
+      try {
+        const a = await readAttachment(file);
+        if (!fitsWith(state.attachments, a)) {
+          errors.push(`${file.name} would make this message too large. Send it in its own message.`);
+          continue;
+        }
+        addAttachment(a);
+        added.push(file.name);
+      } catch (e) {
+        errors.push(e instanceof AttachmentError && e.message !== 'type' ? e.message : unsupported(file.name));
+      }
     }
+    setReading(false);
+    setFileError(errors.join(' '));
+    if (added.length) say(`${added.join(', ')} attached.`);
   };
 
   const toggleMic = () => {
@@ -104,18 +122,22 @@ export default function Composer() {
         </div>
       </Show>
       <div class="composer">
-        <Show when={state.attachment}>
-          {(a) => (
-            <span class="chip">
-              {a().name}
-              <button type="button" aria-label={`Remove ${a().name}`} onClick={() => setAttachment(null)}>
-                ×
-              </button>
-            </span>
-          )}
-        </Show>
-        <Show when={reading()}>
-          <span class="chip">Reading file…</span>
+        <Show when={state.attachments.length || reading()}>
+          <div class="chips">
+            <For each={state.attachments}>
+              {(a, i) => (
+                <span class="chip">
+                  {a.name}
+                  <button type="button" aria-label={`Remove ${a.name}`} onClick={() => removeAttachment(i())}>
+                    ×
+                  </button>
+                </span>
+              )}
+            </For>
+            <Show when={reading()}>
+              <span class="chip">Reading files…</span>
+            </Show>
+          </div>
         </Show>
         <div class="row">
           <span class="prompt" aria-hidden="true">
@@ -144,9 +166,15 @@ export default function Composer() {
           />
         </div>
         <div class="tools">
-          <input ref={fileInput} type="file" accept={ACCEPT} hidden onChange={(e) => pick(e.currentTarget.files?.[0])} />
-          <Tip text="Attach a file">
-            <button type="button" class="icon-btn bare" aria-label="Attach a file" onClick={() => fileInput.click()}>
+          <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => pick(e.currentTarget.files)} />
+          <Tip text="Attach files">
+            <button
+              type="button"
+              class="icon-btn bare"
+              aria-label="Attach files"
+              disabled={reading() || state.attachments.length >= MAX_FILES}
+              onClick={() => fileInput.click()}
+            >
               <IconAttach />
             </button>
           </Tip>

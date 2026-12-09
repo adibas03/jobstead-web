@@ -20,7 +20,7 @@ export interface Msg {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  attachment?: Attachment;
+  attachments?: Attachment[];
   /** Assistant: hidden event tags, replayed to the AI in history (never displayed). */
   tags: string[];
   state: 'pending' | 'streaming' | 'done' | 'failed' | 'not_sent';
@@ -66,7 +66,7 @@ const [s, set] = createStore({
   trackerOn: false,
   consent: false,
   draft: '',
-  attachment: null as Attachment | null,
+  attachments: [] as Attachment[],
   announce: '',
   view: 'home' as 'home' | 'chat',
 });
@@ -179,7 +179,8 @@ export const openDialog = (d: Dialog) => set('dialog', d);
 export const closeDialog = () => set('dialog', null);
 export const setPanel = (p: null | 'preview' | 'tracker') => set('panel', p);
 export const setDraft = (t: string) => set('draft', t);
-export const setAttachment = (a: Attachment | null) => set('attachment', a);
+export const addAttachment = (a: Attachment) => set('attachments', (l) => [...l, a]);
+export const removeAttachment = (i: number) => set('attachments', (l) => l.filter((_, j) => j !== i));
 export const setVersion = (v: string) => set('version', v);
 
 // ------------------------------------------------------------ messages ----
@@ -189,8 +190,8 @@ function wire(): WireMessage[] {
     if (m.role === 'user' && (m.state === 'done' || m.state === 'pending')) {
       out.push({
         role: 'user',
-        content: m.attachment
-          ? [...(m.text ? [{ type: 'text' as const, text: m.text }] : []), ...m.attachment.parts]
+        content: m.attachments?.length
+          ? [...(m.text ? [{ type: 'text' as const, text: m.text }] : []), ...m.attachments.flatMap((a) => a.parts)]
           : m.text,
       });
     } else if (m.role === 'assistant' && m.state === 'done') {
@@ -209,8 +210,8 @@ const patch = (id: string, p: Partial<Msg>) => {
 
 export function send() {
   const text = s.draft.trim();
-  const attachment = s.attachment ?? undefined;
-  if ((!text && !attachment) || s.busy || locked()) return;
+  const attachments = s.attachments.length ? [...s.attachments] : undefined;
+  if ((!text && !attachments) || s.busy || locked()) return;
   if (needConsent(send)) return;
 
   // An earlier unsent message stays in the thread, marked "Not sent", and is
@@ -225,9 +226,9 @@ export function send() {
       }
     }),
   );
-  const user: Msg = { id: uid(), role: 'user', text, attachment, tags: [], state: 'pending', requestId: uid() };
+  const user: Msg = { id: uid(), role: 'user', text, attachments, tags: [], state: 'pending', requestId: uid() };
   set('messages', (ms) => [...ms, user]);
-  set({ draft: '', attachment: null });
+  set({ draft: '', attachments: [] });
   void run(user.id);
 }
 

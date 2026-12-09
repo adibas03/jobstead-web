@@ -10,6 +10,9 @@
  * a cache key, never written to KV or a Durable Object, and never logged.
  * There is no logging anywhere in this Worker (see wrangler.toml:
  * observability disabled).
+ *
+ * Never bind the key to a variable: callers read it at the call, and
+ * buildRequest()'s Request goes straight into fetch().
  */
 
 import { ENDPOINT, buildRequest } from './providers';

@@ -187,3 +187,26 @@ describe('provider request profiles', async () => {
     }
   }
 });
+
+describe('Workers never log (PRIVACY.md §3)', () => {
+  it('has no console calls in Worker or shared code', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const root = fileURLToPath(new URL('..', import.meta.url));
+    const files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? files(join(dir, e.name)) : /\.(ts|js|mjs)$/.test(e.name) ? [join(dir, e.name)] : [],
+      );
+    const offenders = ['workers/proxy/src', 'workers/counters/src', 'shared/src']
+      .flatMap((d) => files(join(root, d)))
+      .flatMap((f) =>
+        readFileSync(f, 'utf8')
+          .split('\n')
+          .map((line, i) => ({ f, i: i + 1, line }))
+          .filter(({ line }) => /\bconsole\s*(\.\s*\w+\s*\(|\[)/.test(line)),
+      )
+      .map(({ f, i, line }) => `${f.slice(root.length)}:${i}: ${line.trim()}`);
+    expect(offenders).toEqual([]);
+  });
+});

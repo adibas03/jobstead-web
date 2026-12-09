@@ -16,6 +16,10 @@
  *   - KV: the public Jobstead.md body + version list (cache)
  *   - LimitsDO: one-way HMAC keys and integer usage counts, wiped per window
  *   - CountersDO: +1 on (dimension, coarse bucket, outcome)
+ *
+ * KEYS: never bind a provider key (the BYOK header or SHARED_API_KEY) to a
+ * variable. Check presence with `!!c.req.header(HEADER_BYOK_KEY)` and read
+ * the value only inside the provider call (see provider.ts).
  */
 import { Hono, type Context } from 'hono';
 import {
@@ -169,8 +173,8 @@ app.get('/v1/status', async (c) => {
 app.post('/v1/models', async (c) => {
   if (c.req.header(HEADER_CONSENT) !== CONSENT_VERSION) return fail(c, 'consent_required', 'Consent required.', 428);
   const base = safeBaseUrl(c.req.header(HEADER_BYOK_BASE));
-  const key = !!c.req.header(HEADER_BYOK_KEY);
-  if (!base || !key) return fail(c, 'byok_invalid', 'Enter a public https base URL and a key.', 400);
+  const hasKey = !!c.req.header(HEADER_BYOK_KEY);
+  if (!base || !hasKey) return fail(c, 'byok_invalid', 'Enter a public https base URL and a key.', 400);
   try {
     // The key is used for this one call and then dropped.
     return c.json({ models: await listModels(base, c.req.header(HEADER_BYOK_KEY)!) });

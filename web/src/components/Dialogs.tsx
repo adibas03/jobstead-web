@@ -151,6 +151,16 @@ const [finding, setFinding] = createSignal(false);
 const [keyError, setKeyError] = createSignal('');
 const [showKey, setShowKey] = createSignal(false);
 
+/** A new endpoint invalidates the model chosen for the old one, so the
+ *  user picks again (and "Use this key" stays off until they do). */
+function changeBaseUrl(url: string) {
+  if (url === baseUrl()) return;
+  setBaseUrl(url);
+  setModels('idle');
+  setModel('');
+  setKeyError('');
+}
+
 async function findModels() {
   if (!baseUrl() || !key() || finding()) return;
   if (needConsent(() => (openDialog('byok'), void findModels()))) return;
@@ -158,13 +168,18 @@ async function findModels() {
   // screen; only the notice changes while it runs.
   setFinding(true);
   setKeyError('');
+  const base = baseUrl();
+  // The user may switch endpoint while this runs; drop a stale answer.
+  const stale = () => baseUrl() !== base;
   try {
-    const list = await fetchModels({ baseUrl: baseUrl(), key: key() });
+    const list = await fetchModels({ baseUrl: base, key: key() });
+    if (stale()) return;
     if (list?.length) {
       setModels(list);
       if (!list.includes(model())) setModel(list[0]);
     } else setModels('manual');
   } catch (e) {
+    if (stale()) return;
     setModels('idle');
     setKeyError((e as { message?: string }).message ?? 'That endpoint could not be reached.');
   } finally {
@@ -220,10 +235,7 @@ function ByokDialog() {
                 type="button"
                 class="btn"
                 aria-pressed={baseUrl() === url}
-                onClick={() => {
-                  setBaseUrl(url);
-                  setModels('idle');
-                }}
+                onClick={() => changeBaseUrl(url)}
               >
                 {name}
               </button>
@@ -237,10 +249,7 @@ function ByokDialog() {
           autocomplete="off"
           spellcheck={false}
           value={baseUrl()}
-          onInput={(e) => {
-            setBaseUrl(e.currentTarget.value);
-            setModels('idle');
-          }}
+          onInput={(e) => changeBaseUrl(e.currentTarget.value)}
         />
       </div>
       <div class="field">

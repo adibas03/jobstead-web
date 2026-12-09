@@ -8,8 +8,9 @@
  *
  * Adding a provider: append an entry. Nothing else needs to change.
  *
- * KEY HANDLING: `apiKey` is only ever placed in the headers returned for
- * this one request. Nothing here stores, caches or logs it.
+ * KEY HANDLING: `apiKey` is only ever placed in the headers of the Request
+ * returned for this one call, and callers pass that Request straight to
+ * fetch() without binding it. Nothing here stores, caches or logs it.
  */
 
 /** The requests the proxy makes to a provider. Paths are in DEFAULT_PATHS. */
@@ -68,20 +69,16 @@ export function providerFor(baseUrl: string): ProviderProfile | undefined {
   return PROVIDERS.find((p) => p.hosts.includes(host));
 }
 
-/** Build the URL and fetch options for one request to `endpoint`. */
-export function buildRequest(
-  endpoint: Endpoint,
-  baseUrl: string,
-  apiKey: string,
-  body?: unknown,
-): { url: string; init: RequestInit } {
+/** Build the ready-to-send Request for one call to `endpoint`. */
+export function buildRequest(endpoint: Endpoint, baseUrl: string, apiKey: string, body?: unknown): Request {
   const p = providerFor(baseUrl);
-  const headers = {
-    ...DEFAULT_HEADERS[endpoint],
-    ...p?.headers?.[endpoint],
-    ...(p?.auth ?? bearer)(apiKey),
-  };
-  const init: RequestInit = { method: body === undefined ? 'GET' : 'POST', headers };
-  if (body !== undefined) init.body = JSON.stringify(body);
-  return { url: `${baseUrl}${p?.paths?.[endpoint] ?? DEFAULT_PATHS[endpoint]}`, init };
+  return new Request(`${baseUrl}${p?.paths?.[endpoint] ?? DEFAULT_PATHS[endpoint]}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      ...DEFAULT_HEADERS[endpoint],
+      ...p?.headers?.[endpoint],
+      ...(p?.auth ?? bearer)(apiKey),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }

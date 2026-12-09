@@ -150,10 +150,12 @@ describe('provider request profiles', async () => {
   const { PROVIDERS, DEFAULT_HEADERS, DEFAULT_PATHS, ENDPOINT, ENDPOINTS, buildRequest } = await import('../workers/proxy/src/providers');
   type Endpoint = (typeof ENDPOINTS)[number];
   const body = (ep: Endpoint) => (ep === ENDPOINT.chat ? { model: 'm' } : undefined);
-  const headersOf = (r: { init: RequestInit }) => r.init.headers as Record<string, string>;
+  /** Request headers as a plain object (Headers lower-cases names). */
+  const headersOf = (r: Request) => Object.fromEntries(r.headers);
+  const lower = (h: Record<string, string> = {}) => Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), v]));
   /** Every header name any provider adds, on any endpoint. */
   const providerHeaderNames = new Set(
-    PROVIDERS.flatMap((p) => Object.values(p.headers ?? {}).flatMap((h) => Object.keys(h ?? {}))),
+    PROVIDERS.flatMap((p) => Object.values(p.headers ?? {}).flatMap((h) => Object.keys(h ?? {}).map((k) => k.toLowerCase()))),
   );
 
   for (const p of PROVIDERS) {
@@ -164,10 +166,11 @@ describe('provider request profiles', async () => {
           const r = buildRequest(ep, base, 'k', body(ep));
           const h = headersOf(r);
           expect(r.url).toBe(base + (p.paths?.[ep] ?? DEFAULT_PATHS[ep]));
-          expect(h).toMatchObject({ ...DEFAULT_HEADERS[ep], ...p.headers?.[ep] });
-          expect(h).toMatchObject(p.auth ? p.auth('k') : { Authorization: 'Bearer k' });
+          expect(r.method).toBe(body(ep) === undefined ? 'GET' : 'POST');
+          expect(h).toMatchObject(lower({ ...DEFAULT_HEADERS[ep], ...p.headers?.[ep] }));
+          expect(h).toMatchObject(lower(p.auth ? p.auth('k') : { Authorization: 'Bearer k' }));
           // Headers configured for another endpoint must not leak into this one.
-          const own = new Set([...Object.keys(DEFAULT_HEADERS[ep]), ...Object.keys(p.headers?.[ep] ?? {})]);
+          const own = new Set(Object.keys(lower({ ...DEFAULT_HEADERS[ep], ...p.headers?.[ep] })));
           for (const name of providerHeaderNames) if (!own.has(name)) expect(h).not.toHaveProperty(name);
         });
       }
@@ -179,7 +182,7 @@ describe('provider request profiles', async () => {
       it(`unconfigured host ${new URL(base).hostname} ${ep}: plain default request`, () => {
         const r = buildRequest(ep, base, 'k', body(ep));
         expect(r.url).toBe(base + DEFAULT_PATHS[ep]);
-        expect(headersOf(r)).toEqual({ ...DEFAULT_HEADERS[ep], Authorization: 'Bearer k' });
+        expect(headersOf(r)).toEqual(lower({ ...DEFAULT_HEADERS[ep], Authorization: 'Bearer k' }));
       });
     }
   }

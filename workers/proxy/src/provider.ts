@@ -21,6 +21,9 @@ export interface ProviderTarget {
   maxTokens?: number;
 }
 
+/** A target before the key is attached: the key is added only at the call. */
+export type PreProviderTarget = Omit<ProviderTarget, 'apiKey'>;
+
 /** Only public https endpoints. Rejects IP literals and local names. */
 export function safeBaseUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -58,10 +61,9 @@ export class ProviderError extends Error {
 
 /** Ask the provider's model-list endpoint (see providers.ts). Returns null if it doesn't list models. */
 export async function listModels(baseUrl: string, apiKey: string): Promise<string[] | null> {
-  const { url, init } = buildRequest(ENDPOINT.models, baseUrl, apiKey);
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await fetch(buildRequest(ENDPOINT.models, baseUrl, apiKey));
   } catch {
     return null;
   }
@@ -91,8 +93,7 @@ export async function* streamChat(
   if (t.maxTokens) body.max_tokens = t.maxTokens;
   let res: Response;
   try {
-    const { url, init } = buildRequest(ENDPOINT.chat, t.baseUrl, t.apiKey, body);
-    res = await fetch(url, { ...init, signal });
+    res = await fetch(buildRequest(ENDPOINT.chat, t.baseUrl, t.apiKey, body), { signal });
   } catch {
     throw new ProviderError(0, 'network');
   }
@@ -102,7 +103,7 @@ export async function* streamChat(
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   let finished = false;
-  for (; ;) {
+  for (;;) {
     let r: ReadableStreamReadResult<string>;
     try {
       r = await reader.read();

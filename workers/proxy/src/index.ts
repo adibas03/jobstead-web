@@ -46,7 +46,7 @@ import { allowedOrigins, limits, sharedAvailable, type Env, type Limits } from '
 import { allowanceNote, buildSystem, exportInstruction } from './guard';
 import { getJobsteadFile, getVersions } from './jobstead';
 import { hmac, randomId, sign, verify } from './crypto';
-import { ProviderError, listModels, safeBaseUrl, streamChat, type ProviderTarget } from './provider';
+import { ProviderError, listModels, safeBaseUrl, streamChat, type PreProviderTarget } from './provider';
 import { latestApplicant, roleValues, scanHistory, toCounterEvents } from './events';
 import type { BrowserUse, LimitSpec, Usage } from './limits-do';
 
@@ -169,11 +169,11 @@ app.get('/v1/status', async (c) => {
 app.post('/v1/models', async (c) => {
   if (c.req.header(HEADER_CONSENT) !== CONSENT_VERSION) return fail(c, 'consent_required', 'Consent required.', 428);
   const base = safeBaseUrl(c.req.header(HEADER_BYOK_BASE));
-  const key = c.req.header(HEADER_BYOK_KEY);
+  const key = !!c.req.header(HEADER_BYOK_KEY);
   if (!base || !key) return fail(c, 'byok_invalid', 'Enter a public https base URL and a key.', 400);
   try {
     // The key is used for this one call and then dropped.
-    return c.json({ models: await listModels(base, key) });
+    return c.json({ models: await listModels(base, c.req.header(HEADER_BYOK_KEY)!) });
   } catch (e) {
     if (e instanceof ProviderError && e.kind === 'auth') return fail(c, 'byok_invalid', 'The endpoint rejected this key.', 401);
     return c.json({ models: null });
@@ -228,24 +228,23 @@ app.post('/v1/chat', async (c) => {
   if (mode === 'chat' && messages[messages.length - 1].role !== 'user') return fail(c, 'bad_request', 'Last message must be the user’s.', 400);
 
   // ---- which key ----
-  const byokKey = c.req.header(HEADER_BYOK_KEY);
-  let target: ProviderTarget;
-  if (byokKey) {
+  const byok = !!c.req.header(HEADER_BYOK_KEY);
+
+  let preTarget: PreProviderTarget;
+  if (byok) {
     const base = safeBaseUrl(c.req.header(HEADER_BYOK_BASE));
     const model = typeof body.model === 'string' ? body.model.trim().slice(0, 200) : '';
     if (!base || !model) return fail(c, 'byok_invalid', 'Base URL and model are required.', 400);
     // BYOK: taken from THIS request, used for THIS request's single upstream call.
-    target = { baseUrl: base, apiKey: byokKey, model };
+    preTarget = { baseUrl: base, model };
   } else {
     if (!sharedAvailable(env)) return fail(c, 'shared_unavailable', 'The free trial is not configured. Use your own key.', 503);
-    target = {
+    preTarget = {
       baseUrl: env.SHARED_BASE_URL!.replace(/\/+$/, ''),
-      apiKey: env.SHARED_API_KEY!,
       model: env.SHARED_MODEL!,
       maxTokens: Number(env.SHARED_MAX_TOKENS) || undefined,
     };
   }
-  const byok = !!byokKey;
 
   // ---- limits (enforced here, never by the browser) ----
   const id = await ident(c);
@@ -301,7 +300,7 @@ app.post('/v1/chat', async (c) => {
 
   // ---- open the provider stream before answering, so failures get a clean status ----
   const abort = new AbortController();
-  const gen = streamChat(target, upstream, abort.signal);
+  const gen = streamChat({ ...preTarget, apiKey: byok ? c.req.header(HEADER_BYOK_KEY)! : env.SHARED_API_KEY! }, upstream, abort.signal);
   let first: IteratorResult<string, { finished: boolean }>;
   try {
     first = await gen.next();

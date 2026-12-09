@@ -210,3 +210,36 @@ describe('Workers never log (PRIVACY.md §3)', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('provider stream end', () => {
+  const sse = (finish: string) =>
+    [
+      `data: ${JSON.stringify({ choices: [{ delta: { content: 'Hello' } }] })}`,
+      `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: finish }] })}`,
+      'data: [DONE]',
+      '',
+    ].join('\n\n');
+  const run = async (finish: string) => {
+    const { streamChat } = await import('../workers/proxy/src/provider');
+    const real = globalThis.fetch;
+    globalThis.fetch = async () => new Response(sse(finish), { status: 200 });
+    try {
+      const gen = streamChat({ baseUrl: 'https://example.com/v1', apiKey: 'k', model: 'm' }, []);
+      let r = await gen.next();
+      const text: string[] = [];
+      while (!r.done) {
+        text.push(r.value);
+        r = await gen.next();
+      }
+      return { text: text.join(''), end: r.value };
+    } finally {
+      globalThis.fetch = real;
+    }
+  };
+  it('reports a normal end as finished, not truncated', async () => {
+    expect(await run('stop')).toEqual({ text: 'Hello', end: { finished: true, truncated: false } });
+  });
+  it('reports finish_reason "length" as truncated', async () => {
+    expect(await run('length')).toEqual({ text: 'Hello', end: { finished: true, truncated: true } });
+  });
+});

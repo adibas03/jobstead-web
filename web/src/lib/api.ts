@@ -83,7 +83,7 @@ export interface StreamHandlers {
 }
 
 export type StreamOutcome =
-  | { ok: true }
+  | { ok: true; truncated: boolean }
   | { ok: false; kind: 'offline' }
   | { ok: false; kind: 'dropped' }
   | { ok: false; kind: 'http'; error: ApiError; http: number };
@@ -119,6 +119,7 @@ export async function streamChat(
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   let done = false;
+  let truncated = false;
   try {
     for (;;) {
       const r = await reader.read();
@@ -142,11 +143,14 @@ export async function streamChat(
         else if (ev === 'meta') h.onMeta?.(data);
         else if (ev === 'status' && data) h.onStatus?.(data);
         else if (ev === 'error') return { ok: false, kind: 'dropped' };
-        else if (ev === 'done') done = true;
+        else if (ev === 'done') {
+          done = true;
+          truncated = data?.truncated === true;
+        }
       }
     }
   } catch {
     return { ok: false, kind: 'dropped' };
   }
-  return done ? { ok: true } : { ok: false, kind: 'dropped' };
+  return done ? { ok: true, truncated } : { ok: false, kind: 'dropped' };
 }

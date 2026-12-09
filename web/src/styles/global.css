@@ -544,6 +544,16 @@ svg.ico {
 .msg.user {
   align-items: flex-end;
 }
+/* Under a reply that hit the length limit. */
+.cutoff {
+  max-width: 85%;
+  margin: 6px 0 0;
+  padding: 6px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
 .bubble {
   max-width: 85%;
   padding: 12px 18px;
@@ -631,6 +641,9 @@ svg.ico {
   border: 1px solid var(--line);
   padding: 4px 8px;
   text-align: left;
+  /* The bubble's overflow-wrap: anywhere would let columns shrink to single
+     letters ("Dimensio/n"). Break a word only if it can't fit its column. */
+  overflow-wrap: break-word;
 }
 .md hr {
   border: 0;

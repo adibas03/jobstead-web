@@ -16,7 +16,7 @@ ALLOWED_ORIGINS = "https://adibas03.github.io,http://localhost:4321"
 # SHARED_API_KEY is a secret: `wrangler secret put SHARED_API_KEY`.
 SHARED_BASE_URL = "https://api.anthropic.com/v1"
 SHARED_MODEL = "claude-sonnet-5-5"
-SHARED_MAX_TOKENS = "3000"
+SHARED_MAX_TOKENS = "6000"
 # Reply cap for "Download my file": the export rewrites the whole Jobstead.md
 # (~13k tokens), so it needs much more room than a chat reply.
 SHARED_EXPORT_MAX_TOKENS = "20000"

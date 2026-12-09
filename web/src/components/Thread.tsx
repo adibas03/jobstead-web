@@ -80,6 +80,9 @@ function Assistant(props: { m: Msg }) {
           </Match>
         </Switch>
       </div>
+      <Show when={props.m.state === 'done' && props.m.truncated}>
+        <p class="cutoff">This reply hit the length limit and was cut off. Ask Jobstead to continue.</p>
+      </Show>
       <Show when={props.m.state === 'done'}>
         <Feedback msgId={props.m.id} />
       </Show>

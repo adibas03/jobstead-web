@@ -13,6 +13,7 @@ http.createServer((req, res) => {
     let reply;
     if (text.includes('[Jobstead web app: export request]')) reply = `<<<JOBSTEAD_FILE_BEGIN>>>\n${FILE}\n<<<JOBSTEAD_FILE_END>>>\nHere is your file.`;
     else if (/fail/i.test(text)) { res.writeHead(500); return res.end('boom'); }
+    else if (/cutoff/i.test(text)) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'This reply stops at the length lim' } }] })}\n\n`); res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'length' }] })}\n\ndata: [DONE]\n\n`); return res.end(); }
     else if (/drop/i.test(text)) { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Partial reply' } }] })}\n\n`); return setTimeout(() => res.destroy(), 100); }
     else if (/tailor/i.test(text)) reply = '**Tailored resume: Senior Product Designer**\n\n- Shipped a design system\n\nWant changes? You have one revision.\n<!--event:resume_generated;role:r1;applicant_country:NGA;applicant_level:senior;job_country:DEU;company:Northwind Health;title:Senior Product Designer-->';
     else if (/skip/i.test(text)) reply = 'Verdict: **Skip.** The role needs B2 German.\n<!--event:reviewed;role:r2;applicant_country:NGA;applicant_level:senior;job_country:AUT;company:Acme;title:Designer-->\n<!--event:skip_recommended;role:r2;applicant_country:NGA;applicant_level:senior;job_country:AUT;company:Acme;title:Designer-->';

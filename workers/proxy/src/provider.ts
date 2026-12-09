@@ -24,6 +24,13 @@ export interface ProviderTarget {
   maxTokens?: number;
 }
 
+/** How a provider stream ended. */
+export interface StreamEnd {
+  finished: boolean;
+  /** The reply stopped at the length limit (max_tokens), not where the model meant to. */
+  truncated: boolean;
+}
+
 /** A target before the key is attached: the key is added only at the call. */
 export type PreProviderTarget = Omit<ProviderTarget, 'apiKey'>;
 
@@ -86,12 +93,15 @@ export async function listModels(baseUrl: string, apiKey: string): Promise<strin
  * Start a streaming chat completion at the provider's chat endpoint (see
  * providers.ts). Resolves once headers arrive; yields
  * content deltas. Throws ProviderError for non-2xx.
+ *
+ * Returns `finished` when the provider ended the reply, and `truncated` when
+ * it ended because the reply hit max_tokens (finish_reason "length").
  */
 export async function* streamChat(
   t: ProviderTarget,
   messages: unknown[],
   signal?: AbortSignal,
-): AsyncGenerator<string, { finished: boolean }> {
+): AsyncGenerator<string, StreamEnd> {
   const body: Record<string, unknown> = { model: t.model, messages, stream: true };
   if (t.maxTokens) body.max_tokens = t.maxTokens;
   let res: Response;
@@ -106,12 +116,13 @@ export async function* streamChat(
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   let finished = false;
+  let truncated = false;
   for (;;) {
     let r: ReadableStreamReadResult<string>;
     try {
       r = await reader.read();
     } catch {
-      return { finished: false };
+      return { finished: false, truncated };
     }
     if (r.done) break;
     buf += r.value;
@@ -135,7 +146,8 @@ export async function* streamChat(
       const c = j.choices?.[0];
       if (c?.delta?.content) yield c.delta.content;
       if (c?.finish_reason) finished = true;
+      if (c?.finish_reason === 'length') truncated = true;
     }
   }
-  return { finished };
+  return { finished, truncated };
 }

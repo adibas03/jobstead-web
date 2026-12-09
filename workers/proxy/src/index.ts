@@ -50,7 +50,7 @@ import { DEFAULT_EXPORT_MAX_TOKENS, allowedOrigins, limits, sharedAvailable, typ
 import { allowanceNote, buildSystem, exportInstruction } from './guard';
 import { getJobsteadFile, getVersions } from './jobstead';
 import { hmac, randomId, sign, verify } from './crypto';
-import { ProviderError, listModels, safeBaseUrl, streamChat, type PreProviderTarget } from './provider';
+import { ProviderError, listModels, safeBaseUrl, streamChat, type PreProviderTarget, type StreamEnd } from './provider';
 import { latestApplicant, roleValues, scanHistory, toCounterEvents } from './events';
 import type { BrowserUse, LimitSpec, Usage } from './limits-do';
 
@@ -307,7 +307,7 @@ app.post('/v1/chat', async (c) => {
   // ---- open the provider stream before answering, so failures get a clean status ----
   const abort = new AbortController();
   const gen = streamChat({ ...preTarget, apiKey: byok ? c.req.header(HEADER_BYOK_KEY)! : env.SHARED_API_KEY! }, upstream, abort.signal);
-  let first: IteratorResult<string, { finished: boolean }>;
+  let first: IteratorResult<string, StreamEnd>;
   try {
     first = await gen.next();
   } catch (e) {
@@ -336,6 +336,7 @@ app.post('/v1/chat', async (c) => {
     // Held in memory only for this request (export detection). Never stored.
     let full = '';
     let finished = false;
+    let truncated = false;
     await send('meta', { version: file.tag, commit: file.sha, latest: file.latest });
 
     const handle = async (delta: string) => {
@@ -354,7 +355,7 @@ app.post('/v1/chat', async (c) => {
         await handle(r.value);
         r = await gen.next();
       }
-      if (r.done) finished = r.value.finished;
+      if (r.done) ({ finished, truncated } = r.value);
     } catch {
       finished = false;
     }
@@ -368,7 +369,12 @@ app.post('/v1/chat', async (c) => {
       const partial = mode === 'export' && full.includes(EXPORT_BEGIN);
       await send('error', {
         code: 'provider_error',
-        message: partial || mode === 'chat' ? 'Connection lost before the reply finished.' : "The AI provider didn't return a file.",
+        message:
+          mode === 'export' && truncated
+            ? 'Your file was longer than the reply limit, so it was cut off.'
+            : partial || mode === 'chat'
+              ? 'Connection lost before the reply finished.'
+              : "The AI provider didn't return a file.",
         dropped: true,
       });
       await writer.close().catch(() => {});
@@ -396,7 +402,9 @@ app.post('/v1/chat', async (c) => {
       }
     }
     await send('status', await buildStatus(c, id, use, byok ? 'byok' : 'shared').catch(() => null));
-    await send('done', {});
+    // A reply cut off at the length limit still completed and is charged
+    // like any other; the browser shows a notice under it.
+    await send('done', { truncated });
     await writer.close().catch(() => {});
   };
 

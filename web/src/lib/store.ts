@@ -24,6 +24,8 @@ export interface Msg {
   /** Assistant: hidden event tags, replayed to the AI in history (never displayed). */
   tags: string[];
   state: 'pending' | 'streaming' | 'done' | 'failed' | 'not_sent';
+  /** Assistant: the reply stopped at the length limit. */
+  truncated?: boolean;
   requestId?: string;
   fail?: FailKind;
 }
@@ -284,9 +286,9 @@ async function run(userId: string) {
   flush();
 
   if (outcome.ok) {
-    patch(asst.id, { state: 'done' });
+    patch(asst.id, { state: 'done', truncated: outcome.truncated });
     patch(userId, { state: 'done' });
-    say('Jobstead replied.');
+    say(outcome.truncated ? 'Jobstead replied, but the reply was cut off at the length limit.' : 'Jobstead replied.');
   } else if (outcome.kind === 'dropped') {
     patch(asst.id, { state: 'failed' });
     patch(userId, { state: 'failed', fail: 'dropped' });

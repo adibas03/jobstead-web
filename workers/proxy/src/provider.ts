@@ -1,6 +1,7 @@
 /**
- * OpenAI-compatible provider calls (brief §2). Per-provider request details
- * (headers, paths, auth) live in ./providers.ts.
+ * Provider calls (brief §2): list models, stream a chat completion. This file
+ * sends the request and reads the response; the request itself (URL, headers,
+ * auth) is built by ./providers.ts, per provider.
  *
  * BYOK KEY HANDLING: the user's key arrives in a request header, is passed to
  * these functions as an argument, is placed in the auth header of
@@ -11,7 +12,7 @@
  * observability disabled).
  */
 
-import { buildRequest } from './providers';
+import { ENDPOINT, buildRequest } from './providers';
 
 export interface ProviderTarget {
   baseUrl: string;
@@ -55,9 +56,9 @@ export class ProviderError extends Error {
   }
 }
 
-/** GET {base}/models. Returns null if the endpoint doesn't list models. */
+/** Ask the provider's model-list endpoint (see providers.ts). Returns null if it doesn't list models. */
 export async function listModels(baseUrl: string, apiKey: string): Promise<string[] | null> {
-  const { url, init } = buildRequest('models', baseUrl, apiKey);
+  const { url, init } = buildRequest(ENDPOINT.models, baseUrl, apiKey);
   let res: Response;
   try {
     res = await fetch(url, init);
@@ -77,7 +78,8 @@ export async function listModels(baseUrl: string, apiKey: string): Promise<strin
 }
 
 /**
- * Start a streaming chat completion. Resolves once headers arrive; yields
+ * Start a streaming chat completion at the provider's chat endpoint (see
+ * providers.ts). Resolves once headers arrive; yields
  * content deltas. Throws ProviderError for non-2xx.
  */
 export async function* streamChat(
@@ -89,7 +91,7 @@ export async function* streamChat(
   if (t.maxTokens) body.max_tokens = t.maxTokens;
   let res: Response;
   try {
-    const { url, init } = buildRequest('chat', t.baseUrl, t.apiKey, body);
+    const { url, init } = buildRequest(ENDPOINT.chat, t.baseUrl, t.apiKey, body);
     res = await fetch(url, { ...init, signal });
   } catch {
     throw new ProviderError(0, 'network');

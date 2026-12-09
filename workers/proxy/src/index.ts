@@ -3,7 +3,7 @@
  *
  * Routes (all under strict CORS, app origin only):
  *   GET  /v1/status    allowance + versions for the limit line
- *   POST /v1/models    BYOK model discovery: live GET {base}/models
+ *   POST /v1/models    BYOK model discovery: live call to the provider's model list (providers.ts)
  *   POST /v1/chat      chat or export, streamed as SSE
  *   POST /v1/feedback  "I applied" / "I skipped"
  *

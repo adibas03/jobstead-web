@@ -2,7 +2,7 @@
  * Known-provider request profiles.
  *
  * Every outbound AI request is built here. By default it is a plain
- * OpenAI-compatible request (Bearer auth, standard paths). A provider that
+ * OpenAI-compatible request (Bearer auth, DEFAULT_PATHS). A provider that
  * needs something different gets one entry in PROVIDERS, matched on the base
  * URL's exact hostname, and overrides only what differs.
  *
@@ -12,7 +12,15 @@
  * this one request. Nothing here stores, caches or logs it.
  */
 
-export type Endpoint = 'models' | 'chat';
+/** The requests the proxy makes to a provider. Paths are in DEFAULT_PATHS. */
+export const ENDPOINT = {
+  /** List the models a key can use. */
+  models: 'models',
+  /** Streamed chat completion. */
+  chat: 'chat',
+} as const;
+export type Endpoint = (typeof ENDPOINT)[keyof typeof ENDPOINT];
+export const ENDPOINTS: readonly Endpoint[] = Object.values(ENDPOINT);
 
 export interface ProviderProfile {
   /** Short name, for tests and readability. */
@@ -33,18 +41,18 @@ export const PROVIDERS: readonly ProviderProfile[] = [
     // returns 400 without a version header.
     name: 'anthropic',
     hosts: ['api.anthropic.com'],
-    headers: { models: { 'anthropic-version': '2023-06-01' } },
+    headers: { [ENDPOINT.models]: { 'anthropic-version': '2023-06-01' } },
   },
 ];
 
 export const DEFAULT_PATHS: Record<Endpoint, string> = {
-  models: '/models',
-  chat: '/chat/completions',
+  [ENDPOINT.models]: '/models',
+  [ENDPOINT.chat]: '/chat/completions',
 };
 
 export const DEFAULT_HEADERS: Record<Endpoint, Record<string, string>> = {
-  models: { Accept: 'application/json' },
-  chat: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+  [ENDPOINT.models]: { Accept: 'application/json' },
+  [ENDPOINT.chat]: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
 };
 
 const bearer = (apiKey: string) => ({ Authorization: `Bearer ${apiKey}` });

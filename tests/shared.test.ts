@@ -147,9 +147,9 @@ describe('PRIVACY.md stays in step with the counter names', () => {
 });
 
 describe('provider request profiles', async () => {
-  const { PROVIDERS, DEFAULT_HEADERS, DEFAULT_PATHS, buildRequest } = await import('../workers/proxy/src/providers');
-  const ENDPOINTS = ['models', 'chat'] as const;
-  const body = (ep: (typeof ENDPOINTS)[number]) => (ep === 'chat' ? { model: 'm' } : undefined);
+  const { PROVIDERS, DEFAULT_HEADERS, DEFAULT_PATHS, ENDPOINT, ENDPOINTS, buildRequest } = await import('../workers/proxy/src/providers');
+  type Endpoint = (typeof ENDPOINTS)[number];
+  const body = (ep: Endpoint) => (ep === ENDPOINT.chat ? { model: 'm' } : undefined);
   const headersOf = (r: { init: RequestInit }) => r.init.headers as Record<string, string>;
   /** Every header name any provider adds, on any endpoint. */
   const providerHeaderNames = new Set(

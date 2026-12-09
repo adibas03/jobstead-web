@@ -14,7 +14,7 @@ import {
   state,
   useOwnKey,
 } from '../lib/store';
-import { IconClose } from './Icons';
+import { IconClose, IconEye, IconEyeOff } from './Icons';
 
 /**
  * Native <dialog> with showModal(): the rest of the page becomes inert (focus
@@ -138,6 +138,8 @@ function DataDialog() {
 
 // Own-key form state lives at module level so it survives the consent detour.
 const PRESETS = [
+  // Anthropic's OpenAI-compatible endpoint; the proxy appends /chat/completions and /models.
+  ['Claude', 'https://api.anthropic.com/v1'],
   ['OpenAI', 'https://api.openai.com/v1'],
   ['OpenRouter', 'https://openrouter.ai/api/v1'],
 ] as const;
@@ -146,6 +148,7 @@ const [key, setKey] = createSignal('');
 const [model, setModel] = createSignal('');
 const [models, setModels] = createSignal<'idle' | 'finding' | 'manual' | string[]>('idle');
 const [keyError, setKeyError] = createSignal('');
+const [showKey, setShowKey] = createSignal(false);
 
 async function findModels() {
   if (!baseUrl() || !key()) return;
@@ -167,6 +170,7 @@ async function findModels() {
 function ByokDialog() {
   createEffect(() => {
     if (state.dialog !== 'byok') return;
+    setShowKey(false); // always reopen with the key masked
     const k = byok();
     if (k) {
       setBaseUrl(k.baseUrl);
@@ -236,17 +240,32 @@ function ByokDialog() {
       </div>
       <div class="field">
         <label for="byok-key">API key</label>
-        <input
-          id="byok-key"
-          type="password"
-          autocomplete="off"
-          spellcheck={false}
-          value={key()}
-          onInput={(e) => {
-            setKey(e.currentTarget.value);
-            setKeyError('');
-          }}
-        />
+        <div class="with-action">
+          <input
+            id="byok-key"
+            type={showKey() ? 'text' : 'password'}
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck={false}
+            value={key()}
+            onInput={(e) => {
+              setKey(e.currentTarget.value);
+              setKeyError('');
+            }}
+          />
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Show API key"
+            aria-controls="byok-key"
+            aria-pressed={showKey()}
+            onClick={() => setShowKey((v) => !v)}
+          >
+            <Show when={showKey()} fallback={<IconEye />}>
+              <IconEyeOff />
+            </Show>
+          </button>
+        </div>
       </div>
       <div class="field">
         <Switch>

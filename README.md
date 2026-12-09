@@ -29,7 +29,7 @@ This is a **try-it demo**. The real product is the file itself, run in your own 
 | State | **Durable Objects (SQLite)** + **KV** | Durable Objects give exact, atomic counters and rate limits on the free plan. KV caches the public Jobstead file and the counter snapshot. See ARCHITECTURE.md for why counters aren't in KV. |
 | Fonts | **@fontsource** IBM Plex Mono / Sans | The design's fonts, self-hosted, so visitors make no request to a font CDN. |
 
-GitHub Pages, GitHub Actions, Cloudflare Workers Free (with free SQLite Durable Objects, KV and Cron Triggers).
+GitHub Pages, GitHub Actions, Cloudflare Workers Free (with free SQLite Durable Objects, and KV).
 
 ## Run it locally
 
@@ -183,6 +183,7 @@ The Home page's "What is Jobstead?" text is pulled from the Jobstead README **at
 | `COUNTERS_ALLOWED_ORIGINS` | `*` | Read CORS. Public, read-only data, so open by default; set to your origin to restrict |
 | `DISPLAY_THRESHOLD` | `0` (off) | Hide per-dimension buckets with fewer than N events. Totals are unchanged |
 | `READ_CACHE_SECONDS` | `120` | Edge cache for computed responses |
+| `SNAPSHOT_MAX_AGE_SECONDS` | `1200` | How old the counter snapshot may get. A read that finds it older refreshes it first. There is no cron, so an idle site costs nothing |
 
 ### Site (`web/.env`, all public)
 
@@ -192,7 +193,7 @@ The Home page's "What is Jobstead?" text is pulled from the Jobstead README **at
 
 - **Workers Free CPU (10 ms per request):** streaming parses each provider chunk, which is typically well under budget. Very long exports are the heaviest requests. If you see `exceeded CPU` errors on exports, lower `SHARED_EXPORT_MAX_TOKENS`, but keep it above the size of `Jobstead.md`, or downloads get cut off.
 - **Durable Objects Free:** about four Durable Object requests per chat message, against a daily request allowance.
-- **KV Free:** 1,000 writes a day. This app uses about 150 a day (snapshot cron) plus one or two per new Jobstead release.
+- **KV Free:** 1,000 writes a day. This app writes the counter snapshot at most about once per 20 minutes per busy region, and only while people are reading it, plus one or two writes per new Jobstead release.
 
 ## License
 

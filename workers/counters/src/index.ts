@@ -4,8 +4,12 @@
  * Read-only and isolated from the AI proxy: a spike in page-load reads can't
  * touch the proxy's limits or CPU. It never writes counters.
  *
- *   cron (every 20 min)  CountersDO.snapshot()  ->  KV `counters:snapshot` (raw counts)
- *   GET /v1/counters     Cache API  ->  KV snapshot  ->  deriveCounters()  ->  JSON
+ *   GET /v1/counters  Cache API  ->  KV `counters:snapshot` (raw counts)  ->  deriveCounters()  ->  JSON
+ *
+ * There is no cron. A read that finds the snapshot missing or older than
+ * SNAPSHOT_MAX_AGE_SECONDS takes a fresh one from CountersDO.snapshot() and
+ * writes it back to KV in the background, so an idle site makes no DO calls
+ * or KV writes at all.
  *
  * Derived numbers are computed on read by the single shared helper
  * (shared/counters.ts `deriveCounters`) and are never stored.
@@ -22,14 +26,23 @@ interface Env {
   COUNTERS_ALLOWED_ORIGINS?: string;
   DISPLAY_THRESHOLD?: string;
   READ_CACHE_SECONDS?: string;
+  SNAPSHOT_MAX_AGE_SECONDS?: string;
 }
 
 const SNAPSHOT_KEY = 'counters:snapshot';
+const DEFAULT_SNAPSHOT_MAX_AGE_SECONDS = 1200; // 20 min
 
-async function refresh(env: Env): Promise<RawSnapshot> {
+/** True when there is no snapshot yet, or it is older than the allowed age. */
+function isStale(raw: RawSnapshot | null, maxAgeSeconds: number): boolean {
+  const at = raw ? Date.parse(raw.generated_at) : NaN;
+  return !Number.isFinite(at) || Date.now() - at > maxAgeSeconds * 1000;
+}
+
+/** Take a fresh snapshot; the KV write runs in the background so the reader doesn't wait on it. */
+async function refresh(env: Env, ctx: ExecutionContext): Promise<RawSnapshot> {
   const stub = env.COUNTERS.get(env.COUNTERS.idFromName('global')) as unknown as CountersStub;
   const snap = await stub.snapshot();
-  await env.JOBSTEAD_KV.put(SNAPSHOT_KEY, JSON.stringify(snap));
+  ctx.waitUntil(env.JOBSTEAD_KV.put(SNAPSHOT_KEY, JSON.stringify(snap)).catch(() => {}));
   return snap;
 }
 
@@ -60,7 +73,11 @@ export default {
     }
 
     let raw = await env.JOBSTEAD_KV.get<RawSnapshot>(SNAPSHOT_KEY, 'json').catch(() => null);
-    if (!raw) raw = await refresh(env).catch(() => null); // first run, before the cron has fired
+    // Missing or stale: refresh now, and fall back to the old snapshot if that
+    // fails. The edge cache above keeps this to one refresh per cache window.
+    if (isStale(raw, Number(env.SNAPSHOT_MAX_AGE_SECONDS) || DEFAULT_SNAPSHOT_MAX_AGE_SECONDS)) {
+      raw = (await refresh(env, ctx).catch(() => null)) ?? raw;
+    }
     if (!raw) return Response.json({ error: 'unavailable' }, { status: 503, headers: cors });
 
     const body = JSON.stringify(deriveCounters(raw, Number(env.DISPLAY_THRESHOLD) || 0));
@@ -70,9 +87,5 @@ export default {
     ctx.waitUntil(cache.put(cacheKey, res.clone()));
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
     return res;
-  },
-
-  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(refresh(env));
   },
 };

@@ -10,7 +10,7 @@
           │   Proxy Worker   │       │ Counters-read Worker │
           │ workers/proxy    │       │ workers/counters     │
           └──┬──────┬─────┬──┘       └───┬──────────────┬───┘
-             │      │     │   cron 10m: snapshot()      │ GET /v1/counters
+             │      │     │   snapshot() when stale     │ GET /v1/counters
              │      │     └──────────► CountersDO ◄─────┘ (via KV snapshot + Cache API)
              │      │                   (+1 only)
              │      └──► LimitsDO (HMAC keys, per window)
@@ -94,8 +94,10 @@ KV writes happen once per new release, not per request. That keeps well inside t
 ## Why two Workers (brief §1, §6.7)
 
 The Counters-read Worker serves public reads from a pre-aggregated snapshot:
-- a cron writes raw counts to KV every 20 minutes (~72 writes a day);
-- each read is cached at the edge for 120 s.
+- each read is cached at the edge for 120 s;
+- behind the cache, the raw counts are read from KV. If that copy is missing or older than 20 minutes (`SNAPSHOT_MAX_AGE_SECONDS`), the Worker takes a fresh one from `CountersDO` and writes it back to KV in the background. If that fails, it serves the old copy.
+
+There is no cron. An idle site makes no Durable Object calls or KV writes, and `wrangler dev` behaves the same as production.
 
 A spike in page-load reads never touches the proxy's CPU, limits or Durable Objects. Its CORS is deliberately permissive (`COUNTERS_ALLOWED_ORIGINS="*"`) because the data is public and read-only. Set it to the Pages origin to restrict.
 

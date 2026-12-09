@@ -8,10 +8,6 @@ workers_dev = true
 enabled = false
 logs = { enabled = false, invocation_logs = false }
 
-# Refresh the pre-aggregated snapshot every 20 minutes (~72 KV writes/day).
-[triggers]
-crons = ["*/20 * * * *"]
-
 [vars]
 # Read-only public aggregates, so reads are allowed from any origin on purpose.
 # Set to the Pages origin (comma-separated) to restrict.
@@ -20,6 +16,8 @@ COUNTERS_ALLOWED_ORIGINS = "*"
 DISPLAY_THRESHOLD = "0"
 # Seconds a computed response is cached at the edge.
 READ_CACHE_SECONDS = "120"
+# A read that finds the counter snapshot older than this refreshes it (no cron).
+SNAPSHOT_MAX_AGE_SECONDS = "1200"
 
 [[kv_namespaces]]
 binding = "JOBSTEAD_KV"

@@ -164,6 +164,7 @@ The Home page's "What is Jobstead?" text is pulled from the Jobstead README **at
 | `SHARED_BASE_URL`, `SHARED_MODEL` | example values | Free-trial provider |
 | `SHARED_API_KEY` | secret | Free-trial key |
 | `SHARED_MAX_TOKENS` | `6000` | Reply cap on the free trial (`max_tokens`) |
+| `SHARED_EXPORT_MAX_TOKENS` | `20000` | Reply cap for **Download my file** on the free trial. The export rewrites the whole `Jobstead.md` (about 13k tokens), so it needs far more than a chat reply |
 | `RL_SECRET` | secret | HMAC secret |
 | `LIMIT_WINDOW_HOURS` | `3` | Allowance window |
 | `LIMIT_MESSAGES` | `10` | Messages per window |
@@ -189,7 +190,7 @@ The Home page's "What is Jobstead?" text is pulled from the Jobstead README **at
 
 ## Limits of the free tier to watch
 
-- **Workers Free CPU (10 ms per request):** streaming parses each provider chunk, which is typically well under budget. Very long exports are the heaviest requests. If you see `exceeded CPU` errors, lower `SHARED_MAX_TOKENS`.
+- **Workers Free CPU (10 ms per request):** streaming parses each provider chunk, which is typically well under budget. Very long exports are the heaviest requests. If you see `exceeded CPU` errors on exports, lower `SHARED_EXPORT_MAX_TOKENS`, but keep it above the size of `Jobstead.md`, or downloads get cut off.
 - **Durable Objects Free:** about four Durable Object requests per chat message, against a daily request allowance.
 - **KV Free:** 1,000 writes a day. This app uses about 150 a day (snapshot cron) plus one or two per new Jobstead release.
 

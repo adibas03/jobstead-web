@@ -14,9 +14,12 @@ logs = { enabled = false, invocation_logs = false }
 ALLOWED_ORIGINS = "https://adibas03.github.io,http://localhost:4321"
 # Shared (free trial) provider: any OpenAI-compatible endpoint.
 # SHARED_API_KEY is a secret: `wrangler secret put SHARED_API_KEY`.
-SHARED_BASE_URL = "https://openrouter.ai/api/v1"
-SHARED_MODEL = "openai/gpt-4.1-mini"
-SHARED_MAX_TOKENS = "6000"
+SHARED_BASE_URL = "https://api.anthropic.com/v1"
+SHARED_MODEL = "claude-sonnet-5-5"
+SHARED_MAX_TOKENS = "3000"
+# Reply cap for "Download my file": the export rewrites the whole Jobstead.md
+# (~13k tokens), so it needs much more room than a chat reply.
+SHARED_EXPORT_MAX_TOKENS = "20000"
 # Per-user allowance, per window.
 LIMIT_WINDOW_HOURS = "3"
 LIMIT_MESSAGES = "10"

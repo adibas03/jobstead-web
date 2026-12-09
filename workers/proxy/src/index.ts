@@ -46,7 +46,7 @@ import {
   type TagEvent,
   type WireMessage,
 } from '@jobstead/shared';
-import { allowedOrigins, limits, sharedAvailable, type Env, type Limits } from './config';
+import { DEFAULT_EXPORT_MAX_TOKENS, allowedOrigins, limits, sharedAvailable, type Env, type Limits } from './config';
 import { allowanceNote, buildSystem, exportInstruction } from './guard';
 import { getJobsteadFile, getVersions } from './jobstead';
 import { hmac, randomId, sign, verify } from './crypto';
@@ -246,7 +246,9 @@ app.post('/v1/chat', async (c) => {
     preTarget = {
       baseUrl: env.SHARED_BASE_URL!.replace(/\/+$/, ''),
       model: env.SHARED_MODEL!,
-      maxTokens: Number(env.SHARED_MAX_TOKENS) || undefined,
+      // An export rewrites the whole Jobstead.md (~13k tokens), so it gets its own cap.
+      maxTokens:
+        mode === 'export' ? Number(env.SHARED_EXPORT_MAX_TOKENS) || DEFAULT_EXPORT_MAX_TOKENS : Number(env.SHARED_MAX_TOKENS) || undefined,
     };
   }
 

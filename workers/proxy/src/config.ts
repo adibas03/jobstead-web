@@ -16,6 +16,9 @@ export interface Env {
   SHARED_API_KEY?: string; // secret
   /** Optional cap on reply length for the shared key (sent as max_tokens). */
   SHARED_MAX_TOKENS?: string;
+  /** Reply cap for "Download my file" on the shared key. The export rewrites
+   *  the whole Jobstead.md, so it needs far more room than a chat reply. */
+  SHARED_EXPORT_MAX_TOKENS?: string;
 
   /** HMAC secret for rate-limit keys and feedback tokens. */
   RL_SECRET?: string; // secret
@@ -83,5 +86,8 @@ export const allowedOrigins = (env: Env) =>
     .split(',')
     .map((s) => s.trim().replace(/\/$/, ''))
     .filter(Boolean);
+
+/** Used when SHARED_EXPORT_MAX_TOKENS is unset: room for the full file plus the user's additions. */
+export const DEFAULT_EXPORT_MAX_TOKENS = 20_000;
 
 export const sharedAvailable = (env: Env) => Boolean(env.SHARED_API_KEY && env.SHARED_BASE_URL && env.SHARED_MODEL);

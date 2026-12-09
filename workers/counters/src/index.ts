@@ -4,7 +4,7 @@
  * Read-only and isolated from the AI proxy: a spike in page-load reads can't
  * touch the proxy's limits or CPU. It never writes counters.
  *
- *   cron (every 10 min)  CountersDO.snapshot()  ->  KV `counters:snapshot` (raw counts)
+ *   cron (every 20 min)  CountersDO.snapshot()  ->  KV `counters:snapshot` (raw counts)
  *   GET /v1/counters     Cache API  ->  KV snapshot  ->  deriveCounters()  ->  JSON
  *
  * Derived numbers are computed on read by the single shared helper

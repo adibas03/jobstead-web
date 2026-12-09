@@ -11,7 +11,7 @@ logs = { enabled = false, invocation_logs = false }
 
 [vars]
 # Strict CORS: exact origin(s) of the GitHub Pages site, comma-separated.
-ALLOWED_ORIGINS = "https://adibas03.github.io"
+ALLOWED_ORIGINS = "https://adibas03.github.io,http://localhost:4321"
 # Shared (free trial) provider: any OpenAI-compatible endpoint.
 # SHARED_API_KEY is a secret: `wrangler secret put SHARED_API_KEY`.
 SHARED_BASE_URL = "https://openrouter.ai/api/v1"
@@ -37,6 +37,7 @@ JOBSTEAD_REPO = "adibas03/jobstead"
 JOBSTEAD_BRANCH = "master"
 JOBSTEAD_PATH = "Jobstead.md"
 # Secrets (never in this file): SHARED_API_KEY, RL_SECRET, optional GITHUB_TOKEN.
+
 
 [[kv_namespaces]]
 binding = "JOBSTEAD_KV"

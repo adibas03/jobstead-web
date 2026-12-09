@@ -133,3 +133,15 @@ describe('guard prompt stays in step with the counter names', () => {
     for (const l of LEVELS) expect(GUARD).toContain(l);
   });
 });
+
+describe('PRIVACY.md stays in step with the counter names', () => {
+  it('lists exactly the applicant levels that are counted', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { LEVELS } = await import('../shared/src');
+    const doc = readFileSync(new URL('../PRIVACY.md', import.meta.url), 'utf8');
+    const line = doc.split('\n').find((l) => /^\s*- applicant level:/.test(l));
+    expect(line, 'PRIVACY.md §4.1 has no "applicant level:" line').toBeDefined();
+    const listed = [...line!.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+    expect(listed).toEqual([...LEVELS]);
+  });
+});

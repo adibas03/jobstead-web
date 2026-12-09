@@ -10,7 +10,7 @@ export const CONSENT_VERSION = '1';
 export const HEADER_CLIENT = 'X-Jobstead-Client'; // per-browser random id (friction signal only)
 export const HEADER_SESSION = 'X-Jobstead-Session'; // per-tab random id
 export const HEADER_CONSENT = 'X-Jobstead-Consent'; // CONSENT_VERSION once agreed
-export const HEADER_BYOK_KEY = 'X-BYOK-Key'; // user's own key; forwarded once, never kept
+export const HEADER_BYOK_KEY = 'X-BYOK-Key'; // user's own key; forwarded only, never kept
 export const HEADER_BYOK_BASE = 'X-BYOK-Base'; // user's OpenAI-compatible base URL
 
 export type ContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
@@ -69,6 +69,7 @@ export interface Status {
   paused_until?: string;
   versions: Array<{ tag: string; latest: boolean }>;
 }
+
 
 /** Event pushed to the browser for every tag the Worker stripped. */
 export interface TagEvent {

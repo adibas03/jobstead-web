@@ -99,7 +99,7 @@ export function init() {
   window.addEventListener('beforeunload', (e) => {
     if (hasUnsavedWork()) {
       e.preventDefault();
-      e.returnValue = '';
+      // e.returnValue = '';
     }
   });
   // View follows the URL hash so Back returns to Home.

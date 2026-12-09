@@ -145,3 +145,42 @@ describe('PRIVACY.md stays in step with the counter names', () => {
     expect(listed).toEqual([...LEVELS]);
   });
 });
+
+describe('provider request profiles', async () => {
+  const { PROVIDERS, DEFAULT_HEADERS, DEFAULT_PATHS, buildRequest } = await import('../workers/proxy/src/providers');
+  const ENDPOINTS = ['models', 'chat'] as const;
+  const body = (ep: (typeof ENDPOINTS)[number]) => (ep === 'chat' ? { model: 'm' } : undefined);
+  const headersOf = (r: { init: RequestInit }) => r.init.headers as Record<string, string>;
+  /** Every header name any provider adds, on any endpoint. */
+  const providerHeaderNames = new Set(
+    PROVIDERS.flatMap((p) => Object.values(p.headers ?? {}).flatMap((h) => Object.keys(h ?? {}))),
+  );
+
+  for (const p of PROVIDERS) {
+    for (const host of p.hosts) {
+      const base = `https://${host}/v1`;
+      for (const ep of ENDPOINTS) {
+        it(`${p.name} (${host}) ${ep}: applies exactly its configured values`, () => {
+          const r = buildRequest(ep, base, 'k', body(ep));
+          const h = headersOf(r);
+          expect(r.url).toBe(base + (p.paths?.[ep] ?? DEFAULT_PATHS[ep]));
+          expect(h).toMatchObject({ ...DEFAULT_HEADERS[ep], ...p.headers?.[ep] });
+          expect(h).toMatchObject(p.auth ? p.auth('k') : { Authorization: 'Bearer k' });
+          // Headers configured for another endpoint must not leak into this one.
+          const own = new Set([...Object.keys(DEFAULT_HEADERS[ep]), ...Object.keys(p.headers?.[ep] ?? {})]);
+          for (const name of providerHeaderNames) if (!own.has(name)) expect(h).not.toHaveProperty(name);
+        });
+      }
+    }
+  }
+
+  for (const base of ['https://openrouter.ai/api/v1', ...PROVIDERS.flatMap((p) => p.hosts.map((h) => `https://${h}.evil.example/v1`))]) {
+    for (const ep of ENDPOINTS) {
+      it(`unconfigured host ${new URL(base).hostname} ${ep}: plain default request`, () => {
+        const r = buildRequest(ep, base, 'k', body(ep));
+        expect(r.url).toBe(base + DEFAULT_PATHS[ep]);
+        expect(headersOf(r)).toEqual({ ...DEFAULT_HEADERS[ep], Authorization: 'Bearer k' });
+      });
+    }
+  }
+});

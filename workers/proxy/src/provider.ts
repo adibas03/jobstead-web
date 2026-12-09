@@ -1,14 +1,17 @@
 /**
- * OpenAI-compatible provider calls (brief §2).
+ * OpenAI-compatible provider calls (brief §2). Per-provider request details
+ * (headers, paths, auth) live in ./providers.ts.
  *
  * BYOK KEY HANDLING: the user's key arrives in a request header, is passed to
- * these functions as an argument, is placed in the Authorization header of
+ * these functions as an argument, is placed in the auth header of
  * ONE outbound fetch to the user's own base URL, and goes out of scope when
  * the request ends. It is never assigned to module/global state, never put in
  * a cache key, never written to KV or a Durable Object, and never logged.
  * There is no logging anywhere in this Worker (see wrangler.toml:
  * observability disabled).
  */
+
+import { buildRequest } from './providers';
 
 export interface ProviderTarget {
   baseUrl: string;
@@ -54,9 +57,10 @@ export class ProviderError extends Error {
 
 /** GET {base}/models. Returns null if the endpoint doesn't list models. */
 export async function listModels(baseUrl: string, apiKey: string): Promise<string[] | null> {
+  const { url, init } = buildRequest('models', baseUrl, apiKey);
   let res: Response;
   try {
-    res = await fetch(`${baseUrl}/models`, { headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' } });
+    res = await fetch(url, init);
   } catch {
     return null;
   }
@@ -85,16 +89,8 @@ export async function* streamChat(
   if (t.maxTokens) body.max_tokens = t.maxTokens;
   let res: Response;
   try {
-    res = await fetch(`${t.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${t.apiKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
+    const { url, init } = buildRequest('chat', t.baseUrl, t.apiKey, body);
+    res = await fetch(url, { ...init, signal });
   } catch {
     throw new ProviderError(0, 'network');
   }
@@ -104,7 +100,7 @@ export async function* streamChat(
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '';
   let finished = false;
-  for (;;) {
+  for (; ;) {
     let r: ReadableStreamReadResult<string>;
     try {
       r = await reader.read();

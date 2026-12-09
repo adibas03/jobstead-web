@@ -146,14 +146,17 @@ const PRESETS = [
 const [baseUrl, setBaseUrl] = createSignal<string>(PRESETS[0][1]);
 const [key, setKey] = createSignal('');
 const [model, setModel] = createSignal('');
-const [models, setModels] = createSignal<'idle' | 'finding' | 'manual' | string[]>('idle');
+const [models, setModels] = createSignal<'idle' | 'manual' | string[]>('idle');
+const [finding, setFinding] = createSignal(false);
 const [keyError, setKeyError] = createSignal('');
 const [showKey, setShowKey] = createSignal(false);
 
 async function findModels() {
-  if (!baseUrl() || !key()) return;
+  if (!baseUrl() || !key() || finding()) return;
   if (needConsent(() => (openDialog('byok'), void findModels()))) return;
-  setModels('finding');
+  // A retry from the manual state keeps the typed model and the field on
+  // screen; only the notice changes while it runs.
+  setFinding(true);
   setKeyError('');
   try {
     const list = await fetchModels({ baseUrl: baseUrl(), key: key() });
@@ -164,6 +167,8 @@ async function findModels() {
   } catch (e) {
     setModels('idle');
     setKeyError((e as { message?: string }).message ?? 'That endpoint could not be reached.');
+  } finally {
+    setFinding(false);
   }
 }
 
@@ -279,21 +284,29 @@ function ByokDialog() {
           <Match when={models() === 'manual'}>
             <label for="byok-model">Model</label>
             <input id="byok-model" autocomplete="off" spellcheck={false} value={model()} onInput={(e) => setModel(e.currentTarget.value)} />
-            <span class="hint">This endpoint doesn't list its models. Type the model name.</span>
+            <div class="bar" role="status">
+              <Show when={!finding()} fallback={<span class="grow">Finding models…</span>}>
+                <span class="grow">This endpoint didn't return a model list. 
+                  <button type="button" class="link" onClick={findModels}>
+                  Retry
+                  </button>, or type the model name.
+                </span>    
+              </Show>
+            </div>
           </Match>
           <Match when={true}>
             <span class="lbl">Model</span>
             <div>
-              <button type="button" class="btn" disabled={!baseUrl() || !key() || models() === 'finding'} onClick={findModels}>
-                {models() === 'finding' ? 'Finding models…' : 'Find models at this endpoint'}
+              <button type="button" class="btn" disabled={!baseUrl() || !key() || finding()} onClick={findModels}>
+                {finding() ? 'Finding models…' : 'Find models at this endpoint'}
               </button>
             </div>
           </Match>
         </Switch>
         <Show when={keyError()}>
-          <span class="hint" role="alert">
-            {keyError()}
-          </span>
+          <div class="bar" role="alert">
+            <span class="grow">{keyError()}</span>
+          </div>
         </Show>
       </div>
       <p class="small" style={{ 'margin-top': '14px' }}>

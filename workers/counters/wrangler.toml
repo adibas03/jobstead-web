@@ -21,7 +21,7 @@ SNAPSHOT_MAX_AGE_SECONDS = "1200"
 
 [[kv_namespaces]]
 binding = "JOBSTEAD_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "99b8c015bd2c44478893d3bec389741c"
 
 # The counters live in the proxy Worker's Durable Object; this Worker only reads them.
 [[durable_objects.bindings]]

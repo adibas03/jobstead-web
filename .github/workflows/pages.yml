@@ -82,6 +82,8 @@ jobs:
           path: web/dist
       - name: Remember the README hash
         run: echo "${{ needs.readme.outputs.sha }}" > .readme-sha
+      - name: Test var
+        run: 'echo "counters url: ${{ vars.COUNTERS_URL }}"'
       - uses: actions/cache/save@v4
         with:
           path: .readme-sha

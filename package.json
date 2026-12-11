@@ -1,0 +1,18 @@
+{
+  "name": "jobstead-web",
+  "private": true,
+  "type": "module",
+  "workspaces": ["shared", "workers/proxy", "workers/counters", "web"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p shared && tsc -p workers/proxy && tsc -p workers/counters && npm run -w web check",
+    "build": "npm run -w web build",
+    "dev:web": "npm run -w web dev",
+    "dev:proxy": "npm run -w workers/proxy dev",
+    "dev:counters": "npm run -w workers/counters dev"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

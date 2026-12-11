@@ -1,0 +1,63 @@
+# Deploys the two Cloudflare Workers with wrangler.
+#
+# Required repository secrets:  CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID
+#   The proxy's own secrets (SHARED_API_KEY, RL_SECRET, optional GITHUB_TOKEN)
+#   are never stored in GitHub: set them once with `wrangler secret put`, and
+#   every deploy keeps them.
+# Required repository variables: CF_KV_NAMESPACE_ID, ALLOWED_ORIGINS
+# Optional variables: SHARED_BASE_URL, SHARED_MODEL (override wrangler.toml)
+name: Deploy workers
+
+on:
+  push:
+    branches: [master]
+    paths: ['workers/**', 'shared/**', 'package-lock.json', '.github/workflows/workers.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workers
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Fill in the KV namespace id
+        env:
+          KV_ID: ${{ vars.CF_KV_NAMESPACE_ID }}
+        run: |
+          test -n "$KV_ID" || { echo "Set the CF_KV_NAMESPACE_ID repository variable"; exit 1; }
+          sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/$KV_ID/" workers/proxy/wrangler.toml workers/counters/wrangler.toml
+
+      # The proxy deploys first: it owns the Durable Object classes the counters Worker reads.
+      - name: Deploy proxy Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/proxy
+          packageManager: npm
+          command: >-
+            deploy
+            --var ALLOWED_ORIGINS:${{ vars.ALLOWED_ORIGINS }}
+            ${{ vars.SHARED_BASE_URL && format('--var SHARED_BASE_URL:{0}', vars.SHARED_BASE_URL) || '' }}
+            ${{ vars.SHARED_MODEL && format('--var SHARED_MODEL:{0}', vars.SHARED_MODEL) || '' }}
+
+      - name: Deploy counters-read Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/counters
+          packageManager: npm
+          command: deploy

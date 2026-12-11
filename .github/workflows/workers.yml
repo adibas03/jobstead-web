@@ -4,8 +4,9 @@
 #   The proxy's own secrets (SHARED_API_KEY, RL_SECRET, optional GITHUB_TOKEN)
 #   are never stored in GitHub: set them once with `wrangler secret put`, and
 #   every deploy keeps them.
-# Required repository variables: CF_KV_NAMESPACE_ID, ALLOWED_ORIGINS
-# Optional variables: SHARED_BASE_URL, SHARED_MODEL (override wrangler.toml)
+# Required repository variables: CF_KV_NAMESPACE_ID
+# Optional variables: ALLOWED_ORIGINS, SHARED_BASE_URL, SHARED_MODEL (override
+#   wrangler.toml when set; must be Repository variables, not Environment ones)
 name: Deploy workers
 
 on:
@@ -39,6 +40,23 @@ jobs:
           test -n "$KV_ID" || { echo "Set the CF_KV_NAMESPACE_ID repository variable"; exit 1; }
           sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/$KV_ID/" workers/proxy/wrangler.toml workers/counters/wrangler.toml
 
+      # Repository variables override wrangler.toml only when set. Whitespace is
+      # stripped because wrangler-action splits the command on spaces, and an
+      # empty --var would replace the wrangler.toml value with "".
+      - name: Collect variable overrides
+        id: overrides
+        env:
+          ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+          SHARED_BASE_URL: ${{ vars.SHARED_BASE_URL }}
+          SHARED_MODEL: ${{ vars.SHARED_MODEL }}
+        run: |
+          args=""
+          for name in ALLOWED_ORIGINS SHARED_BASE_URL SHARED_MODEL; do
+            value=$(printf '%s' "${!name}" | tr -d '[:space:]')
+            if [ -n "$value" ]; then args="$args --var $name:$value"; echo "Overriding $name from repository variables"; fi
+          done
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
       # The proxy deploys first: it owns the Durable Object classes the counters Worker reads.
       - name: Deploy proxy Worker
         uses: cloudflare/wrangler-action@v3
@@ -47,11 +65,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: workers/proxy
           packageManager: npm
-          command: >-
-            deploy
-            --var ALLOWED_ORIGINS:${{ vars.ALLOWED_ORIGINS }}
-            ${{ vars.SHARED_BASE_URL && format('--var SHARED_BASE_URL:{0}', vars.SHARED_BASE_URL) || '' }}
-            ${{ vars.SHARED_MODEL && format('--var SHARED_MODEL:{0}', vars.SHARED_MODEL) || '' }}
+          command: deploy${{ steps.overrides.outputs.args }}
 
       - name: Deploy counters-read Worker
         uses: cloudflare/wrangler-action@v3

@@ -109,7 +109,7 @@ Note the id it prints.
 
 2. Create an API token with the **Edit Cloudflare Workers** template. Note your account id.
 
-3. Choose the free-trial provider. Any OpenAI-compatible endpoint works. Set `SHARED_BASE_URL` and `SHARED_MODEL` in `workers/proxy/wrangler.toml`, or as repository variables. The defaults (OpenRouter and a small model) are only an example: pick what you're willing to pay for, and keep `GLOBAL_DAILY_CAP` in line with that budget.
+3. Choose the free-trial provider. Any OpenAI-compatible endpoint works. Set `SHARED_BASE_URL` and `SHARED_MODEL` in `workers/proxy/wrangler.toml`, or as repository variables. The defaults (Anthropic's OpenAI-compatible endpoint and `claude-sonnet-5-5`) are only an example: pick what you're willing to pay for, and keep `GLOBAL_DAILY_CAP` in line with that budget.
 
 ### 2. GitHub repository settings
 
@@ -121,8 +121,8 @@ Note the id it prints.
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | The token from step 1.2 |
 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account id |
-| `SHARED_API_KEY` | The free-trial provider key. Lives only as a Worker secret |
-| `RL_SECRET` | A long random string, e.g. `openssl rand -base64 48`. Used for the one-way rate-limit hashes and feedback tokens |
+
+The proxy's own secrets are not stored in GitHub. They are set directly on the Worker in step 4.
 
 **Variables:**
 
@@ -136,15 +136,22 @@ Note the id it prints.
 | `JOBSTEAD_REPO`, `JOBSTEAD_BRANCH` | `adibas03/jobstead`, `master` | Optional, source of the README description |
 | `THEME_DEFAULT` | `system` | `system`, `light` or `dark` |
 
-Optional: to raise the GitHub API rate limit for the version check, add a `GITHUB_TOKEN` Worker secret:
-
-```bash
-cd workers/proxy && npx wrangler secret put GITHUB_TOKEN
-```
-
 ### 3. Deploy
 
-Run **Deploy workers**, then **Deploy site**, from the Actions tab. Both also run on pushes to `master` that touch their folders. Deploy the workers first: their URLs feed `PROXY_URL` and `COUNTERS_URL`.
+Run **Deploy workers**, then **Deploy site**, from the Actions tab. Both also run on pushes to `master` and `dev` that touch their folders. Deploy the workers first: their URLs feed `PROXY_URL` and `COUNTERS_URL`.
+
+### 4. Set the proxy's secrets (once)
+
+These live only on the Worker, never in GitHub or `wrangler.toml`. Each command prompts for the value, so it doesn't end up in your shell history. Deploys keep them, so you only repeat this to rotate one.
+
+```bash
+cd workers/proxy
+npx wrangler secret put SHARED_API_KEY   # the free-trial provider key
+npx wrangler secret put RL_SECRET        # a long random string, e.g. from: openssl rand -base64 48
+npx wrangler secret put GITHUB_TOKEN     # optional: raises the GitHub API rate limit for the version check
+```
+
+`RL_SECRET` keys the one-way rate-limit hashes and signs feedback tokens. Changing it resets everyone's current window and invalidates open feedback buttons. Without `SHARED_API_KEY` the free trial shows as unavailable, though own keys still work. Without `RL_SECRET`, every chat request fails.
 
 ### Keeping the description current
 

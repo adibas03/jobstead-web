@@ -854,13 +854,46 @@ svg.ico {
 
 /* side panel (preview / tracker) */
 .side {
-  width: 440px;
+  position: relative;
+  width: var(--side-w, 440px);
+  min-width: 320px;
+  max-width: 50vw;
   flex: none;
   border-left: 2px solid var(--rule);
   background: var(--panel);
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+.side-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 10px;
+  cursor: col-resize;
+  z-index: 5;
+  touch-action: none;
+}
+.side-resize::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+}
+.side-resize:hover::after,
+.side-resize:focus-visible::after,
+.side-resize.active::after {
+  background: var(--accent);
+}
+.side-resize:focus-visible {
+  outline: none;
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 .side-head {
   display: flex;
@@ -899,8 +932,13 @@ svg.ico {
     position: absolute;
     inset: 0;
     width: auto;
+    min-width: 0;
+    max-width: none;
     z-index: 20;
     border-left: 0;
+  }
+  .side-resize {
+    display: none;
   }
 }
 .tracker-table {

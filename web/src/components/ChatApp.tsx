@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch, createResource, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Match, Show, Switch, createResource, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { WEB_REPO_URL } from '../lib/config';
 import { limitLine, until } from '../lib/copy';
 import { renderMarkdown } from '../lib/markdown';
@@ -34,6 +34,66 @@ import Thread from './Thread';
 import { Tip } from './Tip';
 
 const AVAILABLE_HINT = 'Available once your chat starts';
+
+// Side panel width when it sits beside the chat. Kept in memory for this
+// page only; the CSS also caps it at half the window.
+const SIDE_DEFAULT = 440;
+const SIDE_MIN = 320;
+const [sideWidth, setSideWidth] = createSignal(SIDE_DEFAULT);
+const sideMax = () => Math.max(SIDE_MIN, Math.floor(window.innerWidth / 2));
+const clampSide = (w: number) => Math.round(Math.min(sideMax(), Math.max(SIDE_MIN, w)));
+
+/** Drag handle on the panel's left edge. Arrow keys resize too; double-click resets. */
+function SideResizer() {
+  const [dragging, setDragging] = createSignal(false);
+  const move = (e: PointerEvent) => setSideWidth(clampSide(window.innerWidth - e.clientX));
+  const stop = (e: PointerEvent) => {
+    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    setDragging(false);
+    document.body.classList.remove('resizing');
+  };
+  const key = (e: KeyboardEvent) => {
+    const step = e.shiftKey ? 80 : 24;
+    const next = { ArrowLeft: sideWidth() + step, ArrowRight: sideWidth() - step, Home: SIDE_MIN, End: sideMax() }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setSideWidth(clampSide(next));
+  };
+  return (
+    <div
+      class={`side-resize${dragging() ? ' active' : ''}`}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize panel"
+      aria-valuemin={SIDE_MIN}
+      aria-valuemax={sideMax()}
+      aria-valuenow={Math.min(sideWidth(), sideMax())}
+      tabindex="0"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDragging(true);
+        document.body.classList.add('resizing');
+      }}
+      onPointerMove={(e) => dragging() && move(e)}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onDblClick={() => setSideWidth(SIDE_DEFAULT)}
+      onKeyDown={key}
+    />
+  );
+}
+
+/** Shared frame for the preview and tracker panels. */
+function Side(props: { label: string; children: JSX.Element }) {
+  return (
+    <aside class="side" aria-label={props.label} style={{ '--side-w': `${sideWidth()}px` }}>
+      <SideResizer />
+      {props.children}
+    </aside>
+  );
+}
 
 /** Download button with the "inactive until the chat starts" behaviour (aria-disabled, focusable). */
 function DownloadButton(props: { class: string; label?: string; usedLabel?: boolean; tipBelow?: boolean }) {
@@ -147,7 +207,7 @@ function Menu(props: { onClose: () => void }) {
 function Preview() {
   const [saved, setSaved] = createSignal(false);
   return (
-    <aside class="side" aria-label="Downloaded file">
+    <Side label="Downloaded file">
       <div class="side-head">
         <h2>Jobstead.md</h2>
         <button
@@ -168,7 +228,7 @@ function Preview() {
         <div class="paper md" innerHTML={renderMarkdown(state.file?.text ?? '')} />
       </div>
       <div class="side-foot">Paste this file as your first message in any AI chat to carry on.</div>
-    </aside>
+    </Side>
   );
 }
 
@@ -179,7 +239,7 @@ function TrackerPanel() {
     () => allRows(),
   );
   return (
-    <aside class="side" aria-label="Tracker">
+    <Side label="Tracker">
       <div class="side-head">
         <h2>Tracker</h2>
         <button type="button" class="icon-btn bare" aria-label="Close tracker" onClick={() => setPanel(null)}>
@@ -227,7 +287,7 @@ function TrackerPanel() {
         </Show>
       </div>
       <div class="side-foot">Stays in this browser. Never sent to our server.</div>
-    </aside>
+    </Side>
   );
 }
 

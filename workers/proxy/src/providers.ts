@@ -34,6 +34,10 @@ export interface ProviderProfile {
   paths?: Partial<Record<Endpoint, string>>;
   /** Auth headers, if the provider doesn't take `Authorization: Bearer`. */
   auth?: (apiKey: string) => Record<string, string>;
+  /** A non-401/403 error that still means the key was rejected (status and response body). */
+  keyRejected?: (status: number, body: string) => boolean;
+  /** Turns an id from the model list into the name chat requests take. */
+  modelId?: (id: string) => string;
 }
 
 export const PROVIDERS: readonly ProviderProfile[] = [
@@ -43,6 +47,15 @@ export const PROVIDERS: readonly ProviderProfile[] = [
     name: 'anthropic',
     hosts: ['api.anthropic.com'],
     headers: { [ENDPOINT.models]: { 'anthropic-version': '2023-06-01' } },
+  },
+  {
+    // OpenAI-compatible endpoint at /v1beta/openai. A bad key comes back as
+    // 400 ("Please pass a valid API key" / API_KEY_INVALID), not 401, and the
+    // model list names models "models/gemini-…" while chat takes the bare name.
+    name: 'gemini',
+    hosts: ['generativelanguage.googleapis.com'],
+    keyRejected: (status, body) => status === 400 && /API[ _]?KEY/i.test(body),
+    modelId: (id) => id.replace(/^models\//, ''),
   },
 ];
 
@@ -68,6 +81,18 @@ export function providerFor(baseUrl: string): ProviderProfile | undefined {
   }
   return PROVIDERS.find((p) => p.hosts.includes(host));
 }
+
+/** True when a provider's error response means the key was rejected. */
+export async function isKeyRejected(baseUrl: string, res: Response): Promise<boolean> {
+  if (res.status === 401 || res.status === 403) return true;
+  const check = providerFor(baseUrl)?.keyRejected;
+  if (res.ok || !check) return false;
+  const body = await res.clone().text().catch(() => '');
+  return check(res.status, body);
+}
+
+/** A model-list id as chat requests take it. */
+export const modelIdFor = (baseUrl: string, id: string) => providerFor(baseUrl)?.modelId?.(id) ?? id;
 
 /** Build the ready-to-send Request for one call to `endpoint`. */
 export function buildRequest(endpoint: Endpoint, baseUrl: string, apiKey: string, body?: unknown): Request {

@@ -188,6 +188,44 @@ describe('provider request profiles', async () => {
   }
 });
 
+describe('provider responses', () => {
+  const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai';
+  const OTHER = 'https://example.com/v1';
+  const badKey = () =>
+    Response.json({ error: { code: 400, message: 'Please pass a valid API key', status: 'INVALID_ARGUMENT' } }, { status: 400 });
+  const withFetch = async <T>(res: () => Response, f: () => Promise<T>): Promise<T> => {
+    const real = globalThis.fetch;
+    globalThis.fetch = async () => res();
+    try {
+      return await f();
+    } finally {
+      globalThis.fetch = real;
+    }
+  };
+  const load = () => import('../workers/proxy/src/provider');
+
+  it("treats a configured provider's key error as a rejected key", async () => {
+    const { listModels, streamChat } = await load();
+    await expect(withFetch(badKey, () => listModels(GEMINI, 'k'))).rejects.toMatchObject({ kind: 'auth', status: 400 });
+    await expect(withFetch(badKey, () => streamChat({ baseUrl: GEMINI, apiKey: 'k', model: 'm' }, []).next())).rejects.toMatchObject({
+      kind: 'auth',
+    });
+  });
+  it('leaves the same 400 as a plain failure for other endpoints', async () => {
+    const { listModels, streamChat } = await load();
+    expect(await withFetch(badKey, () => listModels(OTHER, 'k'))).toBeNull();
+    await expect(withFetch(badKey, () => streamChat({ baseUrl: OTHER, apiKey: 'k', model: 'm' }, []).next())).rejects.toMatchObject({
+      kind: 'upstream',
+    });
+  });
+  it('maps model-list ids to the names chat takes, only where configured', async () => {
+    const { listModels } = await load();
+    const list = () => Response.json({ data: [{ id: 'models/gemini-2.5-flash' }, { id: 'models/gemini-2.5-pro' }] });
+    expect(await withFetch(list, () => listModels(GEMINI, 'k'))).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
+    expect(await withFetch(list, () => listModels(OTHER, 'k'))).toEqual(['models/gemini-2.5-flash', 'models/gemini-2.5-pro']);
+  });
+});
+
 describe('Workers never log (PRIVACY.md §3)', () => {
   it('has no console calls in Worker or shared code', async () => {
     const { readdirSync, readFileSync } = await import('node:fs');

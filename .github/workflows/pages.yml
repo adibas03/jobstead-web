@@ -6,6 +6,7 @@
 #     changed since the last deploy (remembered with actions/cache), and
 #   - optionally, the Jobstead repo can send a `repository_dispatch` event of
 #     type `jobstead-readme-updated` to rebuild immediately (see README.md).
+
 name: Deploy site
 
 on:

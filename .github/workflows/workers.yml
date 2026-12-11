@@ -10,8 +10,6 @@
 name: Deploy workers
 
 on:
-  pull_request:
-    branches: [dev]
   push:
     branches: [master]
     paths: ['workers/**', 'shared/**', 'package-lock.json', '.github/workflows/workers.yml']

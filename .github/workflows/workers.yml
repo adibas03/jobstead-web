@@ -8,7 +8,7 @@ name: Deploy workers
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev]
     paths: ['workers/**', 'shared/**', 'package-lock.json', '.github/workflows/workers.yml']
   workflow_dispatch:
 

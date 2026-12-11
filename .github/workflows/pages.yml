@@ -10,7 +10,7 @@ name: Deploy site
 
 on:
   push:
-    branches: [master]
+    branches: [master,dev]
     paths: ['web/**', 'shared/**', 'package-lock.json', '.github/workflows/pages.yml']
   schedule:
     - cron: '17 5 * * *'

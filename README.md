@@ -129,7 +129,7 @@ The proxy's own secrets are not stored in GitHub. They are set directly on the W
 | Variable | Example | What |
 |---|---|---|
 | `CF_KV_NAMESPACE_ID` | `0f2a…` | KV namespace id from step 1.1 |
-| `ALLOWED_ORIGINS` | `https://you.github.io` | Exact origin(s) of your Pages site, comma-separated. Strict CORS: anything else is refused |
+| `ALLOWED_ORIGINS` | `https://you.github.io` | Optional, overrides `wrangler.toml`. Exact origin(s) of your site, comma-separated (spaces are ignored). Strict CORS: anything else is refused |
 | `PROXY_URL` | `https://jobstead-proxy.you.workers.dev` | Used by the site build |
 | `COUNTERS_URL` | `https://jobstead-counters.you.workers.dev` | Used by the site build |
 | `SHARED_BASE_URL`, `SHARED_MODEL` | | Optional, override `wrangler.toml` |

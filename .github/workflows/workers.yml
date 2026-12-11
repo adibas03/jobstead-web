@@ -50,9 +50,6 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: workers/proxy
           packageManager: npm
-          secrets: |
-            SHARED_API_KEY
-            RL_SECRET
           command: >-
             deploy
             --var ALLOWED_ORIGINS:${{ vars.ALLOWED_ORIGINS }}

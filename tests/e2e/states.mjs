@@ -1,0 +1,38 @@
+// Error / dialog / tracker states. Usage: node tests/e2e/states.mjs <outdir>
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const out = process.argv[2] || '.';
+const b = await chromium.launch();
+const ctx = await b.newContext({ viewport: { width: 1280, height: 820 } });
+await ctx.addInitScript(() => localStorage.setItem('jobstead.consent', '1'));
+const p = await ctx.newPage();
+const errors = [];
+p.on('pageerror', (e) => errors.push(e.message));
+await p.route('https://fonts.**', (r) => r.abort());
+await p.goto('http://localhost:4321/jobstead-web/#chat');
+await p.waitForTimeout(600);
+const say = async (t) => { await p.locator('#composer-input').fill(t); await p.keyboard.press('Control+Enter'); await p.waitForTimeout(1200); };
+await say('please drop this');
+await p.screenshot({ path: `${out}/state-dropped.png` });
+await say('please fail');
+await p.screenshot({ path: `${out}/state-provider.png` });
+// Resend the failed one: still fails, one bubble only
+await p.getByRole('button', { name: 'Resend' }).click();
+await p.waitForTimeout(800);
+console.log('user bubbles after resend:', await p.locator('.msg.user').count());
+await p.getByRole('button', { name: 'Menu' }).click();
+await p.getByRole('button', { name: 'Tracker' }).click();
+await p.getByLabel('Save a tracker in this browser').check();
+await say('another role, please skip it');
+await p.waitForTimeout(500);
+await p.screenshot({ path: `${out}/state-tracker.png` });
+await p.getByRole('button', { name: 'Close tracker' }).click();
+await p.getByRole('button', { name: 'use my own key' }).click().catch(() => p.getByRole('button', { name: 'Use my own key' }).click());
+await p.waitForTimeout(300);
+await p.screenshot({ path: `${out}/state-byok.png` });
+await p.keyboard.press('Escape');
+await p.getByRole('button', { name: 'details' }).click();
+await p.waitForTimeout(300);
+console.log('data dialog open:', await p.locator('dialog[open]').count());
+console.log(errors.length ? errors.join('\n') : 'no page errors');
+await b.close();

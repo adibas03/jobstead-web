@@ -1,0 +1,30 @@
+# Jobstead Counters-read Worker: public, read-only, cached.
+name = "jobstead-counters"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[observability]
+enabled = false
+logs = { enabled = false, invocation_logs = false }
+
+[vars]
+# Read-only public aggregates, so reads are allowed from any origin on purpose.
+# Set to the Pages origin (comma-separated) to restrict.
+COUNTERS_ALLOWED_ORIGINS = "*"
+# Hide per-dimension buckets with fewer than N events (0 = off). Totals are unaffected.
+DISPLAY_THRESHOLD = "0"
+# Seconds a computed response is cached at the edge.
+READ_CACHE_SECONDS = "120"
+# A read that finds the counter snapshot older than this refreshes it (no cron).
+SNAPSHOT_MAX_AGE_SECONDS = "1200"
+
+[[kv_namespaces]]
+binding = "JOBSTEAD_KV"
+id = "99b8c015bd2c44478893d3bec389741c"
+
+# The counters live in the proxy Worker's Durable Object; this Worker only reads them.
+[[durable_objects.bindings]]
+name = "COUNTERS"
+class_name = "CountersDO"
+script_name = "jobstead-proxy"

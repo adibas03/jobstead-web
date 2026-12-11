@@ -1,0 +1,50 @@
+---
+// Fonts are self-hosted (bundled from @fontsource), so no visitor request goes to a font CDN.
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '../styles/global.css';
+import { THEME_DEFAULT } from '../lib/config';
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="icon" href={`${base}jobstead-mark-black-32.png`} sizes="32x32" />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon-180.png`} />
+    <!-- Theme before first paint: saved choice, else the configured default, else the OS. -->
+    <script is:inline define:vars={{ THEME_DEFAULT }}>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem('jobstead.theme'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = THEME_DEFAULT === 'light' || THEME_DEFAULT === 'dark' ? THEME_DEFAULT : null;
+        if (t) document.documentElement.dataset.theme = t;
+        if (location.hash === '#chat') document.documentElement.dataset.view = 'chat';
+      })();
+    </script>
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

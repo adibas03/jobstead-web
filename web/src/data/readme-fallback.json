@@ -1,0 +1,16 @@
+{
+  "repo": "https://github.com/adibas03/jobstead",
+  "source": "live",
+  "intro": "Jobstead turns a fresh AI chat into a structured job-search assistant — with a fit-check methodology, ATS rules, tailoring strategy, and scam markers baked in.",
+  "problem": "A job search run through an AI chat usually starts from zero every conversation. You re-explain your background, re-establish what \"a good fit\" means, re-teach the same lessons you learned last week.",
+  "who": "Anyone running a real job search with ChatGPT, Claude, or any capable AI chat who wants the work to compound instead of resetting.",
+  "honesty": "It optimizes how you're presented — keyword alignment, framing, surfacing concerns before a recruiter finds them — but it explicitly refuses to fake credentials, citizenship, or depth you don't have.",
+  "steps": [
+    "Get the file.",
+    "Paste it as your first message in a new AI chat (ChatGPT, Claude, Gemini, or similar).",
+    "Tell the AI who you are, or upload a resume.",
+    "Give it a role: \"Review this role: [paste the job description or URL]\".",
+    "To continue in a future chat, just tell the AI to save your details."
+  ],
+  "caveat": "Not a guarantee, and not legal or immigration advice."
+}

@@ -742,6 +742,11 @@ svg.ico {
 .composer:focus-within {
   border-color: var(--accent);
 }
+.composer.dragging {
+  border-style: dashed;
+  border-color: var(--accent);
+  background: var(--soft);
+}
 .composer .row {
   display: flex;
   gap: 8px;

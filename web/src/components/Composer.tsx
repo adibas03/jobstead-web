@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { ACCEPT, ACCEPT_LABEL, AttachmentError, MAX_FILES, fitsWith, isAccepted, readAttachment } from '../lib/files';
 import { addAttachment, removeAttachment, say, send, setDraft, state } from '../lib/store';
 import { IconAttach, IconMic, IconSend } from './Icons';
@@ -21,12 +21,22 @@ const SpeechCtor = (): (new () => Rec) | undefined =>
     : ((window as unknown as Record<string, unknown>).SpeechRecognition ??
         (window as unknown as Record<string, unknown>).webkitSpeechRecognition) as (new () => Rec) | undefined;
 
+/** Clipboard images arrive with a generic name ("image.png"), so each gets its own. */
+let pastedCount = 0;
+const renamePasted = (f: File) =>
+  f.type.startsWith('image/') && (!f.name || /^image\.\w+$/i.test(f.name))
+    ? new File([f], `pasted-image-${++pastedCount}.${f.type.split('/')[1] === 'jpeg' ? 'jpg' : f.type.split('/')[1]}`, { type: f.type })
+    : f;
+
+const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+
 export default function Composer() {
   let input!: HTMLTextAreaElement;
   let fileInput!: HTMLInputElement;
   const [fileError, setFileError] = createSignal('');
   const [reading, setReading] = createSignal(false);
   const [listening, setListening] = createSignal(false);
+  const [dragging, setDragging] = createSignal(false);
   const Speech = SpeechCtor();
   let rec: Rec | null = null;
   let base = '';
@@ -45,11 +55,13 @@ export default function Composer() {
     queueMicrotask(grow);
   };
 
-  /** Read the picked files one by one; a file that fails is reported and the rest still attach. */
-  const pick = async (list: FileList | null) => {
-    const files = [...(list ?? [])];
-    fileInput.value = '';
+  /**
+   * Picked, pasted or dropped files all come through here. They are read one
+   * by one; a file that fails is reported and the rest still attach.
+   */
+  const attach = async (files: File[]) => {
     if (!files.length) return;
+    if (reading()) return setFileError('Still reading the last files. Try again in a moment.');
     setFileError('');
     const errors: string[] = [];
     const added: string[] = [];
@@ -81,6 +93,41 @@ export default function Composer() {
     setFileError(errors.join(' '));
     if (added.length) say(`${added.join(', ')} attached.`);
   };
+
+  const pick = (list: FileList | null) => {
+    const files = [...(list ?? [])];
+    fileInput.value = '';
+    void attach(files);
+  };
+
+  // Paste: text stays text. Files attach only when the clipboard holds no
+  // text, because Word, Docs and some pages put a picture of copied text
+  // alongside the text itself.
+  const paste = (e: ClipboardEvent) => {
+    const cd = e.clipboardData;
+    if (!cd?.files.length || cd.getData('text/plain').trim()) return;
+    e.preventDefault();
+    void attach([...cd.files].map(renamePasted));
+  };
+
+  const drop = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    setDragging(false);
+    void attach([...(e.dataTransfer?.files ?? [])]);
+  };
+
+  // A file dropped anywhere else on the page would make the browser open it
+  // and lose the conversation, so those drops are swallowed.
+  onMount(() => {
+    const guard = (e: DragEvent) => hasFiles(e) && e.preventDefault();
+    window.addEventListener('dragover', guard);
+    window.addEventListener('drop', guard);
+    onCleanup(() => {
+      window.removeEventListener('dragover', guard);
+      window.removeEventListener('drop', guard);
+    });
+  });
 
   const toggleMic = () => {
     if (!Speech) return;
@@ -121,7 +168,17 @@ export default function Composer() {
           </button>
         </div>
       </Show>
-      <div class="composer">
+      <div
+        class={`composer${dragging() ? ' dragging' : ''}`}
+        onDragEnter={(e) => hasFiles(e) && setDragging(true)}
+        onDragOver={(e) => {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setDragging(false)}
+        onDrop={drop}
+      >
         <Show when={state.attachments.length || reading()}>
           <div class="chips">
             <For each={state.attachments}>
@@ -152,6 +209,7 @@ export default function Composer() {
             rows={2}
             value={state.draft}
             placeholder={listening() ? 'Listening…' : state.messages.length ? 'Ask, or paste another posting' : 'Paste a job posting, or attach it'}
+            onPaste={paste}
             onInput={(e) => {
               setDraft(e.currentTarget.value);
               grow();
@@ -167,7 +225,7 @@ export default function Composer() {
         </div>
         <div class="tools">
           <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => pick(e.currentTarget.files)} />
-          <Tip text="Attach files">
+          <Tip text="Attach files (or paste or drop them here)">
             <button
               type="button"
               class="icon-btn bare"

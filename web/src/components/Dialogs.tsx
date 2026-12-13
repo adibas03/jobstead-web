@@ -141,6 +141,8 @@ const PRESETS = [
   // Anthropic's OpenAI-compatible endpoint; the proxy appends /chat/completions and /models.
   ['Claude', 'https://api.anthropic.com/v1'],
   ['OpenAI', 'https://api.openai.com/v1'],
+  // Google's OpenAI-compatible endpoint for Gemini.
+  ['Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'],
   ['OpenRouter', 'https://openrouter.ai/api/v1'],
 ] as const;
 const [baseUrl, setBaseUrl] = createSignal<string>(PRESETS[0][1]);

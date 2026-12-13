@@ -124,6 +124,32 @@ describe('extractExport', () => {
   });
 });
 
+describe('splitDocs', async () => {
+  const { splitDocs, docBegin, DOC_END } = await import('../shared/src/api');
+  it('separates a document from the notes around it', () => {
+    const parts = splitDocs(`Here it is.\n${docBegin('resume')}\n# Jane\n\n- did things\n${DOC_END}\nBefore you submit: check dates.`);
+    expect(parts).toEqual([
+      { type: 'text', text: 'Here it is.\n' },
+      { type: 'doc', kind: 'resume', text: '# Jane\n\n- did things', closed: true },
+      { type: 'text', text: '\nBefore you submit: check dates.' },
+    ]);
+  });
+  it('handles two documents, a code fence and a missing end marker', () => {
+    const parts = splitDocs(`${docBegin('resume')}\n\`\`\`markdown\nR\n\`\`\`\n${DOC_END}\n${docBegin('cover_letter')}\nDear team`);
+    expect(parts).toEqual([
+      { type: 'doc', kind: 'resume', text: 'R', closed: true },
+      { type: 'doc', kind: 'cover_letter', text: 'Dear team', closed: false },
+    ]);
+  });
+  it('hides a marker that has only partly streamed in', () => {
+    expect(splitDocs('Intro\n<<<DOC_BEG')).toEqual([{ type: 'text', text: 'Intro\n' }]);
+    expect(splitDocs(`${docBegin('resume')}\nBody\n<<<DOC_E`)).toEqual([{ type: 'doc', kind: 'resume', text: 'Body', closed: false }]);
+  });
+  it('leaves a reply without markers as one text part', () => {
+    expect(splitDocs('Just advice.')).toEqual([{ type: 'text', text: 'Just advice.' }]);
+  });
+});
+
 describe('guard prompt stays in step with the counter names', () => {
   it('documents every model outcome, dimension and level', async () => {
     const { GUARD } = await import('../workers/proxy/src/guard');

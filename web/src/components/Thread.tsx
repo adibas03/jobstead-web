@@ -1,4 +1,6 @@
-import { For, Match, Show, Switch, createEffect, createMemo, on } from 'solid-js';
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on } from 'solid-js';
+import { extractTags, splitDocs, type DocKind } from '@jobstead/shared';
+import { docLabel, docName, printDoc, saveMarkdown } from '../lib/docs';
 import { renderMarkdown } from '../lib/markdown';
 import { choose, resend, state, type Msg } from '../lib/store';
 
@@ -58,8 +60,40 @@ function Feedback(props: { msgId: string }) {
   );
 }
 
+/** A resume or cover letter from a reply, with its downloads once complete. */
+function Doc(props: { kind: DocKind; text: string; ready: boolean; company?: string }) {
+  const html = createMemo(() => renderMarkdown(props.text));
+  const name = () => docName(props.kind, props.company);
+  const [blocked, setBlocked] = createSignal(false);
+  return (
+    <section class="doc" aria-label={docLabel(props.kind)}>
+      <div class="md" innerHTML={html()} />
+      <Show when={props.ready}>
+        <div class="doc-actions" role="group" aria-label={`Download ${docLabel(props.kind).toLowerCase()}`}>
+          <span>{docLabel(props.kind)}:</span>
+          <button type="button" class="btn" onClick={() => setBlocked(!printDoc(props.text, name()))}>
+            Save as PDF
+          </button>
+          <button type="button" class="btn" onClick={() => saveMarkdown(props.text, name())}>
+            Download .md
+          </button>
+          <Show when={blocked()}>
+            <span role="alert">Your browser blocked the new tab. Allow pop-ups for this page, then try again.</span>
+          </Show>
+        </div>
+      </Show>
+    </section>
+  );
+}
+
 function Assistant(props: { m: Msg }) {
-  const html = createMemo(() => renderMarkdown(props.m.text));
+  const parts = createMemo(() => splitDocs(props.m.text));
+  // Company from this reply's own tags, for the file name.
+  const company = (kind: DocKind) => {
+    const event = kind === 'resume' ? 'resume_generated' : 'cover_letter_generated';
+    const tags = extractTags(props.m.tags.join('\n')).tags;
+    return (tags.find((t) => t.event === event && t.company) ?? tags.find((t) => t.company))?.company;
+  };
   return (
     <div class="msg assistant">
       <div class="bubble">
@@ -71,7 +105,15 @@ function Assistant(props: { m: Msg }) {
             </span>
           </Match>
           <Match when={true}>
-            <div class="md" innerHTML={html()} />
+            <For each={parts()}>
+              {(p) =>
+                p.type === 'doc' ? (
+                  <Doc kind={p.kind} text={p.text} ready={props.m.state === 'done' && p.closed} company={company(p.kind)} />
+                ) : (
+                  <div class="md" innerHTML={renderMarkdown(p.text)} />
+                )
+              }
+            </For>
             <Show when={props.m.state === 'streaming'}>
               <span class="caret" aria-hidden="true">
                 ▍

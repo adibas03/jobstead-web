@@ -1,7 +1,8 @@
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, on } from 'solid-js';
 import { extractTags, splitDocs, type DocKind } from '@jobstead/shared';
-import { docLabel, docName, printDoc, saveMarkdown } from '../lib/docs';
+import { copy, docFile, docLabel, downloadDocx, downloadPdf, plainText } from '../lib/docs';
 import { renderMarkdown } from '../lib/markdown';
+import { IconCopy, IconDownload } from './Icons';
 import { choose, resend, state, type Msg } from '../lib/store';
 
 const FAIL_TEXT = {
@@ -60,26 +61,72 @@ function Feedback(props: { msgId: string }) {
   );
 }
 
+type DocAction = 'docx' | 'pdf' | 'text' | 'md';
+/** The icon says what happens (download or copy); the label says the format. */
+const ACTIONS: Array<{ action: DocAction; label: string; name: string; copy?: boolean }> = [
+  { action: 'docx', label: 'DOCX', name: 'Download Word (.docx)' },
+  { action: 'pdf', label: 'PDF', name: 'Download PDF' },
+  { action: 'md', label: 'MD', name: 'Copy as Markdown', copy: true },
+  { action: 'text', label: 'Text', name: 'Copy as plain text', copy: true },
+];
+const DONE: Record<DocAction, string> = { docx: 'Downloaded.', pdf: 'Downloaded.', text: 'Text copied.', md: 'Markdown copied.' };
+const FAILED: Record<DocAction, string> = {
+  docx: "Couldn't create the Word file. Try again.",
+  pdf: "Couldn't create the PDF. Try again.",
+  text: "Couldn't copy. Your browser may block the clipboard here.",
+  md: "Couldn't copy. Your browser may block the clipboard here.",
+};
+
 /** A resume or cover letter from a reply, with its downloads once complete. */
 function Doc(props: { kind: DocKind; text: string; ready: boolean; company?: string }) {
   const html = createMemo(() => renderMarkdown(props.text));
-  const name = () => docName(props.kind, props.company);
-  const [blocked, setBlocked] = createSignal(false);
+  const [busy, setBusy] = createSignal<DocAction | null>(null);
+  const [note, setNote] = createSignal<{ text: string; error?: boolean } | null>(null);
+  let clear: ReturnType<typeof setTimeout> | undefined;
+
+  async function run(action: DocAction) {
+    if (busy()) return;
+    setBusy(action);
+    setNote(null);
+    clearTimeout(clear);
+    let ok = true;
+    try {
+      const file = docFile(props.text, props.kind, props.company);
+      if (action === 'docx') await downloadDocx(props.text, file);
+      else if (action === 'pdf') await downloadPdf(props.text, file);
+      else ok = await copy(action === 'md' ? props.text.trim() + '\n' : plainText(props.text));
+    } catch {
+      ok = false;
+    }
+    setBusy(null);
+    setNote(ok ? { text: DONE[action] } : { text: FAILED[action], error: true });
+    if (ok) clear = setTimeout(() => setNote(null), 3000);
+  }
+
+  const label = docLabel(props.kind).toLowerCase();
   return (
     <section class="doc" aria-label={docLabel(props.kind)}>
       <div class="md" innerHTML={html()} />
       <Show when={props.ready}>
-        <div class="doc-actions" role="group" aria-label={`Download ${docLabel(props.kind).toLowerCase()}`}>
-          <span>{docLabel(props.kind)}:</span>
-          <button type="button" class="btn" onClick={() => setBlocked(!printDoc(props.text, name()))}>
-            Save as PDF
-          </button>
-          <button type="button" class="btn" onClick={() => saveMarkdown(props.text, name())}>
-            Download .md
-          </button>
-          <Show when={blocked()}>
-            <span role="alert">Your browser blocked the new tab. Allow pop-ups for this page, then try again.</span>
-          </Show>
+        <div class="doc-actions" role="group" aria-label={`Save or copy the ${label}`}>
+          <For each={ACTIONS}>
+            {(x) => (
+              <button
+                type="button"
+                class="btn"
+                disabled={!!busy()}
+                aria-label={busy() === x.action ? 'Preparing…' : x.name}
+                title={x.name}
+                onClick={() => run(x.action)}
+              >
+                {x.copy ? <IconCopy /> : <IconDownload />}
+                {busy() === x.action ? 'Preparing…' : x.label}
+              </button>
+            )}
+          </For>
+          <span class="doc-note" role={note()?.error ? 'alert' : 'status'}>
+            {note()?.text}
+          </span>
         </div>
       </Show>
     </section>

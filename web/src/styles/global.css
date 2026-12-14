@@ -713,7 +713,16 @@ svg.ico {
   font-size: 13px;
 }
 .doc-actions .btn {
+  gap: 6px;
+  padding: 0 12px;
   font-size: 13px;
+}
+.doc-actions svg.ico {
+  width: 18px;
+  height: 18px;
+}
+.doc-note:empty {
+  display: none;
 }
 .recorded {
   font-family: var(--mono);

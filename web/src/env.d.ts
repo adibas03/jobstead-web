@@ -13,3 +13,9 @@ declare module 'mammoth/mammoth.browser.js' {
   const mammoth: { extractRawText(o: { arrayBuffer: ArrayBuffer }): Promise<{ value: string }> };
   export default mammoth;
 }
+
+// pdfmake's built-in PDF font metrics (Helvetica, Courier): no font files.
+declare module 'pdfmake/build/standard-fonts/*' {
+  const container: unknown;
+  export default container;
+}

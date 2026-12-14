@@ -16,3 +16,7 @@ export const IconEyeOff = () => (
 );
 export const IconMoon = () => <I d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z" />;
 export const IconSun = () => <I d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />;
+/** A page with a down arrow: save a file. */
+export const IconDownload = () => <I d="M14 3H6v18h12V7l-4-4zM14 3v4h4M12 10v7M9 14l3 3 3-3" />;
+/** Two sheets: copy to the clipboard. */
+export const IconCopy = () => <I d="M9 9h11v11H9zM5 15H4V4h11v1" />;

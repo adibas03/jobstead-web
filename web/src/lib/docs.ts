@@ -1,66 +1,94 @@
 /**
- * Downloads for a resume or cover letter shown in a reply. Everything happens
- * in the browser: nothing is sent anywhere.
+ * Downloads and copies for a resume or cover letter shown in a reply.
+ * Everything happens in the browser: nothing is sent anywhere. The Word and
+ * PDF libraries are large, so each loads only when its button is pressed.
  */
 import type { DocKind } from '@jobstead/shared';
-import { renderMarkdown } from './markdown';
+import type { TDocumentDefinitions } from 'pdfmake/interfaces';
+import { parse, title, toPlainText } from './export/tree';
 
 const LABEL: Record<DocKind, string> = { resume: 'Resume', cover_letter: 'Cover letter' };
 export const docLabel = (kind: DocKind) => LABEL[kind];
 
-/** "Resume - Canonical", safe as a file name on every OS. */
-export function docName(kind: DocKind, company?: string): string {
-  const c = company
-    ?.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+export interface DocFile {
+  /** File name without extension: "Anthony-Adegbemi-Resume-KOR-Protocol". */
+  base: string;
+  /** Document title: "Anthony Adegbemi - Resume - KOR Protocol". */
+  title: string;
+  author?: string;
+}
+
+const clean = (s: string) =>
+  s
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 60);
-  return c ? `${LABEL[kind]} - ${c}` : LABEL[kind];
+
+/** Name the file from the document's first heading and the company in the reply's tags, when there are any. */
+export function docFile(markdown: string, kind: DocKind, company?: string): DocFile {
+  const author = title(parse(markdown));
+  const parts = [author, LABEL[kind], company].map((p) => (p ? clean(p) : '')).filter(Boolean);
+  return {
+    base: parts.join(' ').replace(/ /g, '-'),
+    title: parts.join(' - '),
+    author: author ? clean(author) : undefined,
+  };
 }
 
-export function saveMarkdown(text: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/markdown;charset=utf-8' }));
+function save(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${name}.md`;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export async function downloadDocx(markdown: string, file: DocFile) {
+  const [{ Packer }, { docxDocument }] = await Promise.all([import('docx'), import('./export/docx')]);
+  const blob = await Packer.toBlob(docxDocument(parse(markdown), file));
+  save(blob, `${file.base}.docx`);
+}
 
-const PRINT_CSS = `
-@page { margin: 16mm 16mm; }
-html { color: #111; background: #fff; }
-body { margin: 0 auto; max-width: 780px; padding: 24px; font: 10.5pt/1.45 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; }
-h1 { font-size: 20pt; margin: 0 0 4px; }
-h2 { font-size: 12.5pt; margin: 16px 0 6px; padding-bottom: 2px; border-bottom: 1px solid #bbb; }
-h3, h4 { font-size: 11pt; margin: 10px 0 4px; }
-p, ul, ol { margin: 0 0 8px; }
-ul, ol { padding-left: 20px; }
-li { margin: 2px 0; }
-a { color: inherit; }
-hr { border: 0; border-top: 1px solid #bbb; margin: 12px 0; }
-h2, h3 { break-after: avoid; }
-li { break-inside: avoid; }
-@media print { body { padding: 0; max-width: none; } }
-`;
+interface BrowserPdfMake {
+  addFontContainer(c: unknown): void;
+  createPdf(d: TDocumentDefinitions): { getBlob(): Promise<Blob> };
+}
+let pdfMake: Promise<BrowserPdfMake> | null = null;
+function loadPdfMake() {
+  pdfMake ??= (async () => {
+    const [m, helvetica, courier] = await Promise.all([
+      import('pdfmake/build/pdfmake'),
+      // PDF's built-in fonts: metrics only, no font files to download.
+      import('pdfmake/build/standard-fonts/Helvetica'),
+      import('pdfmake/build/standard-fonts/Courier'),
+    ]);
+    const pm = ((m as { default?: unknown }).default ?? m) as BrowserPdfMake;
+    for (const f of [helvetica, courier]) pm.addFontContainer((f as { default?: unknown }).default ?? f);
+    return pm;
+  })().catch((e) => {
+    pdfMake = null;
+    throw e;
+  });
+  return pdfMake;
+}
 
-/**
- * Open the document on its own page and bring up the print dialog, where the
- * user can choose "Save as PDF". The page title becomes the suggested file name.
- */
-export function printDoc(text: string, name: string): boolean {
-  const w = window.open('', '_blank');
-  if (!w) return false;
-  w.document.write(
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(name)}</title><style>${PRINT_CSS}</style></head><body>${renderMarkdown(text)}</body></html>`,
-  );
-  w.document.close();
-  w.focus();
-  // Let layout settle before printing (needed on mobile browsers).
-  setTimeout(() => w.print(), 250);
-  return true;
+export async function downloadPdf(markdown: string, file: DocFile) {
+  const [pm, { pdfDefinition }] = await Promise.all([loadPdfMake(), import('./export/pdf')]);
+  const blob = await pm.createPdf(pdfDefinition(parse(markdown), file)).getBlob();
+  save(blob, `${file.base}.pdf`);
+}
+
+export const plainText = (markdown: string) => toPlainText(parse(markdown));
+
+export async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }

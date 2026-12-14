@@ -132,4 +132,8 @@ Counters live in a Durable Object, not KV, as agreed with the project owner. KV'
 - **Solid** islands share one store module (`web/src/lib/store.ts`), so Home and Chat keep the same in-memory conversation. `#chat` in the URL selects the view, so Back works.
 - **Replies** are rendered with markdown-it: raw HTML off, images off (so a reply can't make the browser fetch a URL), links `noopener noreferrer`.
 - **Heavy readers** (pdf.js, mammoth) load only when a PDF or DOCX is attached.
+- **Resumes and cover letters** (`web/src/lib/export/`): the model wraps each complete one in `<<<DOC_BEGIN:kind>>>` / `<<<DOC_END>>>` (`splitDocs` in `shared/`). The page shows it in its own box with Download Word, Download PDF, Copy text and Copy .md. All of it happens in the browser.
+  - The Markdown is parsed once into a tree that mirrors Markdown's own elements, reading no meaning into them. The Word (`docx`) and PDF (`pdfmake`) renderers both read that tree and one style file, so the two files match. `docx` and `pdfmake` load only on click.
+  - A4, single column, Arial/Helvetica (PDF's built-in font, so no font download), no header or footer, real text: the ATS defaults in Jobstead.md §1.2.
+  - Line spacing is set from one pitch and converted per font, and blocks only get space after, never before, because apps disagree on how the two combine.
 - **Dialogs** are native `<dialog>` with `showModal()`, which gives inert background, Escape and focus return.

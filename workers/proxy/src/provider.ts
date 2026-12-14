@@ -15,7 +15,7 @@
  * buildRequest()'s Request goes straight into fetch().
  */
 
-import { ENDPOINT, buildRequest } from './providers';
+import { ENDPOINT, buildRequest, isKeyRejected, modelIdFor } from './providers';
 
 export interface ProviderTarget {
   baseUrl: string;
@@ -77,12 +77,15 @@ export async function listModels(baseUrl: string, apiKey: string): Promise<strin
   } catch {
     return null;
   }
-  if (res.status === 401 || res.status === 403) throw new ProviderError(res.status, 'auth');
+  if (await isKeyRejected(baseUrl, res)) throw new ProviderError(res.status, 'auth');
   if (!res.ok) return null;
   try {
     const json = (await res.json()) as { data?: Array<{ id?: string }> } | Array<{ id?: string }>;
     const arr = Array.isArray(json) ? json : json.data;
-    const ids = (arr ?? []).map((m) => m?.id).filter((x): x is string => typeof x === 'string');
+    const ids = (arr ?? [])
+      .map((m) => m?.id)
+      .filter((x): x is string => typeof x === 'string')
+      .map((id) => modelIdFor(baseUrl, id));
     return ids.length ? [...new Set(ids)].sort() : null;
   } catch {
     return null;
@@ -110,7 +113,7 @@ export async function* streamChat(
   } catch {
     throw new ProviderError(0, 'network');
   }
-  if (res.status === 401 || res.status === 403) throw new ProviderError(res.status, 'auth');
+  if (await isKeyRejected(t.baseUrl, res)) throw new ProviderError(res.status, 'auth');
   if (!res.ok || !res.body) throw new ProviderError(res.status, 'upstream');
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

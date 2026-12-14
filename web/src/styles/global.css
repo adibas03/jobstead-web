@@ -687,6 +687,43 @@ svg.ico {
   min-height: 44px;
   font-size: 13px;
 }
+.doc {
+  border: 2px solid var(--line);
+  border-radius: 2px;
+  padding: 14px 16px;
+  margin: 0 0 12px;
+}
+.bubble > .doc:last-child,
+.bubble > .md:last-child {
+  margin-bottom: 0;
+}
+.bubble > .md + .md,
+.bubble > .doc + .md {
+  margin-top: 12px;
+}
+.doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 2px dashed var(--line);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.doc-actions .btn {
+  gap: 6px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.doc-actions svg.ico {
+  width: 18px;
+  height: 18px;
+}
+.doc-note:empty {
+  display: none;
+}
 .recorded {
   font-family: var(--mono);
   font-size: 13px;

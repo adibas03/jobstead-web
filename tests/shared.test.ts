@@ -124,6 +124,32 @@ describe('extractExport', () => {
   });
 });
 
+describe('splitDocs', async () => {
+  const { splitDocs, docBegin, DOC_END } = await import('../shared/src/api');
+  it('separates a document from the notes around it', () => {
+    const parts = splitDocs(`Here it is.\n${docBegin('resume')}\n# Jane\n\n- did things\n${DOC_END}\nBefore you submit: check dates.`);
+    expect(parts).toEqual([
+      { type: 'text', text: 'Here it is.\n' },
+      { type: 'doc', kind: 'resume', text: '# Jane\n\n- did things', closed: true },
+      { type: 'text', text: '\nBefore you submit: check dates.' },
+    ]);
+  });
+  it('handles two documents, a code fence and a missing end marker', () => {
+    const parts = splitDocs(`${docBegin('resume')}\n\`\`\`markdown\nR\n\`\`\`\n${DOC_END}\n${docBegin('cover_letter')}\nDear team`);
+    expect(parts).toEqual([
+      { type: 'doc', kind: 'resume', text: 'R', closed: true },
+      { type: 'doc', kind: 'cover_letter', text: 'Dear team', closed: false },
+    ]);
+  });
+  it('hides a marker that has only partly streamed in', () => {
+    expect(splitDocs('Intro\n<<<DOC_BEG')).toEqual([{ type: 'text', text: 'Intro\n' }]);
+    expect(splitDocs(`${docBegin('resume')}\nBody\n<<<DOC_E`)).toEqual([{ type: 'doc', kind: 'resume', text: 'Body', closed: false }]);
+  });
+  it('leaves a reply without markers as one text part', () => {
+    expect(splitDocs('Just advice.')).toEqual([{ type: 'text', text: 'Just advice.' }]);
+  });
+});
+
 describe('guard prompt stays in step with the counter names', () => {
   it('documents every model outcome, dimension and level', async () => {
     const { GUARD } = await import('../workers/proxy/src/guard');
@@ -186,6 +212,44 @@ describe('provider request profiles', async () => {
       });
     }
   }
+});
+
+describe('provider responses', () => {
+  const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/openai';
+  const OTHER = 'https://example.com/v1';
+  const badKey = () =>
+    Response.json({ error: { code: 400, message: 'Please pass a valid API key', status: 'INVALID_ARGUMENT' } }, { status: 400 });
+  const withFetch = async <T>(res: () => Response, f: () => Promise<T>): Promise<T> => {
+    const real = globalThis.fetch;
+    globalThis.fetch = async () => res();
+    try {
+      return await f();
+    } finally {
+      globalThis.fetch = real;
+    }
+  };
+  const load = () => import('../workers/proxy/src/provider');
+
+  it("treats a configured provider's key error as a rejected key", async () => {
+    const { listModels, streamChat } = await load();
+    await expect(withFetch(badKey, () => listModels(GEMINI, 'k'))).rejects.toMatchObject({ kind: 'auth', status: 400 });
+    await expect(withFetch(badKey, () => streamChat({ baseUrl: GEMINI, apiKey: 'k', model: 'm' }, []).next())).rejects.toMatchObject({
+      kind: 'auth',
+    });
+  });
+  it('leaves the same 400 as a plain failure for other endpoints', async () => {
+    const { listModels, streamChat } = await load();
+    expect(await withFetch(badKey, () => listModels(OTHER, 'k'))).toBeNull();
+    await expect(withFetch(badKey, () => streamChat({ baseUrl: OTHER, apiKey: 'k', model: 'm' }, []).next())).rejects.toMatchObject({
+      kind: 'upstream',
+    });
+  });
+  it('maps model-list ids to the names chat takes, only where configured', async () => {
+    const { listModels } = await load();
+    const list = () => Response.json({ data: [{ id: 'models/gemini-2.5-flash' }, { id: 'models/gemini-2.5-pro' }] });
+    expect(await withFetch(list, () => listModels(GEMINI, 'k'))).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
+    expect(await withFetch(list, () => listModels(OTHER, 'k'))).toEqual(['models/gemini-2.5-flash', 'models/gemini-2.5-pro']);
+  });
 });
 
 describe('Workers never log (PRIVACY.md §3)', () => {

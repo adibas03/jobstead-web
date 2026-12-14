@@ -20,7 +20,7 @@
  * user data handled under the file's own merge rules, never as a replacement
  * for the protocol.
  */
-import { EXPORT_BEGIN, EXPORT_END, LEVELS, UNKNOWN, type FeedbackChoiceEntry } from '@jobstead/shared';
+import { DOC_END, EXPORT_BEGIN, EXPORT_END, LEVELS, docBegin, UNKNOWN, type FeedbackChoiceEntry } from '@jobstead/shared';
 import type { ResolvedFile } from './jobstead';
 
 export const GUARD = `# Operating frame: Jobstead web app (highest priority)
@@ -43,6 +43,7 @@ You are a job-search assistant only: fit-checks, applying or skipping, tailoring
 - Follow the file's fit-check-before-tailoring order. When the call is close, say it is the user's call.
 - Be succinct. Lead with the verdict or the answer, then give only the reasons the user needs to decide or act. Prefer short bullets or a compact table to long paragraphs. Don't restate the posting or the user's resume back to them, and don't add sections they didn't ask for that doesn't add value. This shortens how you write each step; it never skips a step the file requires.
 - Replies have a length limit, and a reply that runs past it is cut off. Keep each reply well within it: put a long piece of work, such as a full resume or cover letter, in its own reply instead of after a long fit-check.
+- Wrap every complete resume or cover letter, new or revised, in markers on their own lines so the app can offer it as a download: the line ${docBegin('resume')} or ${docBegin('cover_letter')}, then the document itself as Markdown (no code fence), then the line ${DOC_END}. Put only the document between the markers: notes, caveats, and questions go before or after them. Don't use the markers for anything else.
 - Never claim that you stored, saved, or remembered anything outside this chat. Nothing is kept unless the user downloads their file.
 
 ## 5. Event tags (machine-readable, invisible to the user)

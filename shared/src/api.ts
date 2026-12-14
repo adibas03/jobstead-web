@@ -119,3 +119,49 @@ export function extractExport(text: string): string | null {
   body = body.trim();
   return body.length > 200 && body.includes('# Jobstead') ? body + '\n' : null;
 }
+
+/**
+ * Markers the model wraps a complete resume or cover letter in, so the page
+ * can show it on its own with download buttons:
+ *
+ *   <<<DOC_BEGIN:resume>>>
+ *   …the document as Markdown…
+ *   <<<DOC_END>>>
+ */
+export const DOC_KINDS = ['resume', 'cover_letter'] as const;
+export type DocKind = (typeof DOC_KINDS)[number];
+export const docBegin = (kind: DocKind) => `<<<DOC_BEGIN:${kind}>>>`;
+export const DOC_END = '<<<DOC_END>>>';
+
+export type ReplyPart = { type: 'text'; text: string } | { type: 'doc'; kind: DocKind; text: string; closed: boolean };
+
+const DOC_BEGIN_RE = /<<<DOC_BEGIN:([a-z_]+)>>>/;
+
+/**
+ * Split a reply into prose and documents. Tolerates a missing end marker (a
+ * reply cut off mid-document, or still streaming), a code fence around the
+ * document, and hides a marker that has only partly arrived.
+ */
+export function splitDocs(text: string): ReplyPart[] {
+  const parts: ReplyPart[] = [];
+  const pushText = (t: string) => {
+    if (t.trim()) parts.push({ type: 'text', text: t });
+  };
+  let rest = text;
+  for (;;) {
+    const m = DOC_BEGIN_RE.exec(rest);
+    if (!m) break;
+    pushText(rest.slice(0, m.index));
+    const kind: DocKind = (DOC_KINDS as readonly string[]).includes(m[1]) ? (m[1] as DocKind) : 'resume';
+    let body = rest.slice(m.index + m[0].length);
+    const e = body.indexOf(DOC_END);
+    const closed = e >= 0;
+    rest = closed ? body.slice(e + DOC_END.length) : '';
+    if (closed) body = body.slice(0, e);
+    else body = body.replace(/<<<[A-Z_]*$/, '');
+    body = body.replace(/^\s*```(?:markdown|md)?\s*\n/, '').replace(/\n```\s*$/, '').trim();
+    if (body) parts.push({ type: 'doc', kind, text: body, closed });
+  }
+  pushText(rest.replace(/<<<[A-Z_:a-z]*$/, ''));
+  return parts;
+}

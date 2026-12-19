@@ -11,7 +11,8 @@ export const ACCEPT_LABEL = 'PDF, DOCX, TXT, MD, PNG, JPG or WEBP';
 
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_DOC = 15 * 1024 * 1024;
-const MAX_TEXT_CHARS = 120_000;
+/** Longest text an attachment may hold. Longer files are refused (see tooLongMessage). */
+export const MAX_TEXT_CHARS = 120_000;
 /** Files per message. */
 export const MAX_FILES = 5;
 /** Combined size of one message's attachments as sent (base64 images count at their encoded size). The proxy refuses requests over 12 MB. */
@@ -37,10 +38,20 @@ export function isAccepted(file: File) {
   return ['pdf', 'docx', 'txt', 'md', 'markdown', 'png', 'jpg', 'jpeg', 'webp'].includes(ext(file.name));
 }
 
-const asText = (name: string, text: string): ContentPart => {
-  const t = text.length > MAX_TEXT_CHARS ? text.slice(0, MAX_TEXT_CHARS) + '\n[…truncated]' : text;
-  return { type: 'text', text: `Attached file "${name}":\n\n${t.trim()}` };
-};
+const asText = (name: string, text: string): ContentPart => ({ type: 'text', text: `Attached file "${name}":\n\n${text}` });
+
+/** "186k": rounded up, so a file just over the limit never reads as equal to it. */
+const kChars = (n: number) => `${Math.ceil(n / 1000)}k`;
+
+/**
+ * A file over the limit is refused, never cut short: a partial file (above
+ * all a partial Jobstead file) is worse than none. A file this large has
+ * outgrown the demo, so the message also points to the user's own AI chat.
+ */
+export const tooLongMessage = (name: string, chars: number) =>
+  `${name} is too long to send (${kChars(chars)} characters, limit ${kChars(MAX_TEXT_CHARS)}). ` +
+  'Paste the part you need instead, or continue in your personal AI chat (ChatGPT, Claude, Gemini or similar): ' +
+  'paste your Jobstead file as the first message to carry on.';
 
 function dataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -88,6 +99,8 @@ export async function readAttachment(file: File): Promise<Attachment> {
   } catch {
     throw new AttachmentError(`${file.name} couldn't be read. Try another file or paste the text.`);
   }
-  if (!text.trim()) throw new AttachmentError(`No text found in ${file.name}. Try pasting the text instead.`);
+  text = text.trim();
+  if (!text) throw new AttachmentError(`No text found in ${file.name}. Try pasting the text instead.`);
+  if (text.length > MAX_TEXT_CHARS) throw new AttachmentError(tooLongMessage(file.name, text.length));
   return { name: file.name, parts: [asText(file.name, text)] };
 }

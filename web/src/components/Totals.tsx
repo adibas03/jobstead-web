@@ -1,4 +1,5 @@
 import { For, Match, Switch, createResource } from 'solid-js';
+import { isServer } from 'solid-js/web';
 import { fetchCounters } from '../lib/api';
 
 /**
@@ -17,10 +18,14 @@ const TILES = [
 const fmt = new Intl.NumberFormat('en-US');
 
 export default function Totals() {
-  const [data] = createResource(fetchCounters);
+  // Fetch in the browser only. During the static build Astro pre-renders this
+  // island, and a resource fetched there is baked into the HTML and reused on
+  // hydration, freezing the totals at build time. On the server the source is
+  // false, so the build renders the loading row and the browser fetches live.
+  const [data] = createResource(() => !isServer, fetchCounters);
   return (
     <Switch>
-      <Match when={data.loading}>
+      <Match when={isServer || data.loading}>
         <div class="totals-loading" role="status">
           Loading totals…
         </div>

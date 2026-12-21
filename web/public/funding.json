@@ -15,12 +15,13 @@
     {
       "guid": "jobstead",
       "name": "Jobstead",
-      "description": "Jobstead is a single portable Markdown file you paste into any AI chat (ChatGPT, Claude, Gemini) to turn it into a structured, honest job-search assistant. It runs a fit-check before tailoring and tells you when NOT to apply, flags scam postings, and tailors resumes and cover letters without faking credentials, citizenship, or depth you don't have. Your profile, application tracker, and accumulated lessons travel with the file across sessions and AI tools. It is free and Apache-2.0 licensed, with a live try-it demo at jobstead.cloud and growing adoption on agent-skill marketplaces. Funding supports ongoing maintenance, keeping the free hosted demo available, and development of the methodology.",
+      "description": "Jobstead is a single portable Markdown file you paste into any AI chat (ChatGPT, Claude, Gemini) to turn it into a structured, honest job-search assistant. It runs a fit-check before tailoring and tells you when NOT to apply, flags scam postings, and tailors resumes and cover letters without faking credentials, citizenship, or depth you don't have. Your profile, application tracker, and accumulated lessons travel with the file across sessions and AI tools. It is free and Apache-2.0 licensed, with a live try-it demo at jobstead.cloud and 590+ downloads of its agent skill on ClawHub. Funding supports ongoing maintenance, keeping the free hosted demo available, and development of the methodology.",
       "webpageUrl": {
         "url": "https://jobstead.cloud"
       },
       "repositoryUrl": {
-        "url": "https://github.com/adibas03/jobstead"
+        "url": "https://github.com/adibas03/jobstead",
+        "wellKnown": "https://github.com/adibas03/jobstead/blob/master/.well-known/funding-manifest-urls"
       },
       "licenses": [
         "spdx:Apache-2.0"

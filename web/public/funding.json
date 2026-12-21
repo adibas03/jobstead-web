@@ -21,7 +21,7 @@
       },
       "repositoryUrl": {
         "url": "https://github.com/adibas03/jobstead",
-        "wellKnown": "https://github.com/adibas03/jobstead/blob/funding-verify/.well-known/funding-manifest-urls"
+        "wellKnown": "https://github.com/adibas03/jobstead/blob/master/.well-known/funding-manifest-urls"
       },
       "licenses": [
         "spdx:Apache-2.0"

@@ -157,9 +157,9 @@ npx wrangler secret put GITHUB_TOKEN     # optional: raises the GitHub API rate 
 
 The Home page's "What is Jobstead?" text is pulled from the Jobstead README **at build time** and written into the HTML. The visitor's browser never fetches it. The text is extracted verbatim from fixed README sections, never rewritten. If a section can't be found, it falls back to the committed snapshot `web/src/data/readme-fallback.json`.
 
-**Deploy site** rebuilds when the README changes, on the free tier only:
-- **Daily check:** a scheduled run compares the README's blob hash with the last deployed one, and deploys only when it changed.
-- **Immediate (optional):** the Jobstead repo can trigger a rebuild on README pushes with a workflow that calls the GitHub API: `POST /repos/<you>/jobstead-web/dispatches` with `{"event_type":"jobstead-readme-updated"}`. This needs a fine-grained token with Contents: write on this repo.
+After a Jobstead README change, rebuild with **Deploy site**:
+- **By hand:** Actions > Deploy site > Run workflow.
+- **Automatic (optional):** the Jobstead repo can trigger a rebuild on README pushes with a workflow that calls the GitHub API: `POST /repos/<you>/jobstead-web/dispatches` with `{"event_type":"jobstead-readme-updated"}`. This needs a fine-grained token with Contents: write on this repo.
 
 ## Configuration reference
 

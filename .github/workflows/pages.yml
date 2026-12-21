@@ -1,11 +1,10 @@
 # Builds the static site and deploys it to GitHub Pages.
 #
 # The Home page description is pulled from the Jobstead repo's README at build
-# time (brief §7A). To rebuild when that README changes (free tier only):
-#   - a daily schedule checks the README's blob hash and redeploys only if it
-#     changed since the last deploy (remembered with actions/cache), and
-#   - optionally, the Jobstead repo can send a `repository_dispatch` event of
-#     type `jobstead-readme-updated` to rebuild immediately (see README.md).
+# time (brief §7A, web/scripts/fetch-readme.mjs). After that README changes:
+#   - run this workflow by hand (Actions > Deploy site > Run workflow), or
+#   - have the Jobstead repo send a `repository_dispatch` event of type
+#     `jobstead-readme-updated` to rebuild immediately (see README.md).
 
 name: Deploy site
 
@@ -13,8 +12,6 @@ on:
   push:
     branches: [master]
     paths: ['web/**', 'shared/**', 'package-lock.json', '.github/workflows/pages.yml']
-  schedule:
-    - cron: '17 5 * * *'
   repository_dispatch:
     types: [jobstead-readme-updated]
   workflow_dispatch:
@@ -33,28 +30,7 @@ env:
   JOBSTEAD_BRANCH: ${{ vars.JOBSTEAD_BRANCH || 'master' }}
 
 jobs:
-  readme:
-    runs-on: ubuntu-latest
-    outputs:
-      changed: ${{ steps.cache.outputs.cache-hit != 'true' }}
-      sha: ${{ steps.sha.outputs.sha }}
-    steps:
-      - id: sha
-        name: Hash of the Jobstead README
-        run: |
-          sha=$(curl -fsSL "https://api.github.com/repos/$JOBSTEAD_REPO/contents/README.md?ref=$JOBSTEAD_BRANCH" | jq -r .sha || echo unknown)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - id: cache
-        uses: actions/cache/restore@v4
-        with:
-          path: .readme-sha
-          key: readme-${{ steps.sha.outputs.sha }}
-          lookup-only: true
-
   build:
-    needs: readme
-    # Scheduled runs only deploy when the README changed; every other trigger always deploys.
-    if: github.event_name != 'schedule' || needs.readme.outputs.changed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -78,13 +54,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: web/dist
-      - name: Remember the README hash
-        run: echo "${{ needs.readme.outputs.sha }}" > .readme-sha
-      - uses: actions/cache/save@v4
-        with:
-          path: .readme-sha
-          key: readme-${{ needs.readme.outputs.sha }}
-        continue-on-error: true
 
   deploy:
     needs: build

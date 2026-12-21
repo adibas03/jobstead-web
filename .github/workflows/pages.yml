@@ -75,9 +75,11 @@ jobs:
           PUBLIC_REPO_URL: https://github.com/${{ env.JOBSTEAD_REPO }}
           PUBLIC_WEB_REPO_URL: https://github.com/${{ github.repository }}
           PUBLIC_THEME_DEFAULT: ${{ vars.THEME_DEFAULT || 'system' }}
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
+          # Keep web/public/.well-known (funding-manifest-urls for FLOSS/fund).
+          include-hidden-files: true
       - name: Remember the README hash
         run: echo "${{ needs.readme.outputs.sha }}" > .readme-sha
       - uses: actions/cache/save@v4

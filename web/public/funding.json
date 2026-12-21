@@ -1,0 +1,64 @@
+{
+  "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+  "version": "v1.1.1",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "adibas03",
+    "email": "anthony@adibas03.com",
+    "description": "Maintainer of Jobstead, an open-source, portable job-search assistant. Jobstead turns any AI chat into an honest fit-check-first assistant: it helps job-seekers decide whether a role is worth applying to before they tailor, flags scams, and tailors applications without faking credentials. Built and maintained in the open.",
+    "webpageUrl": {
+      "url": "https://github.com/adibas03"
+    }
+  },
+  "projects": [
+    {
+      "guid": "jobstead",
+      "name": "Jobstead",
+      "description": "Jobstead is a single portable Markdown file you paste into any AI chat (ChatGPT, Claude, Gemini) to turn it into a structured, honest job-search assistant. It runs a fit-check before tailoring and tells you when NOT to apply, flags scam postings, and tailors resumes and cover letters without faking credentials, citizenship, or depth you don't have. Your profile, application tracker, and accumulated lessons travel with the file across sessions and AI tools. It is free and Apache-2.0 licensed, with a live try-it demo at jobstead.cloud and growing adoption on agent-skill marketplaces. Funding supports ongoing maintenance, keeping the free hosted demo available, and development of the methodology.",
+      "webpageUrl": {
+        "url": "https://jobstead.cloud"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/adibas03/jobstead"
+      },
+      "licenses": [
+        "spdx:Apache-2.0"
+      ],
+      "tags": [
+        "job-search",
+        "ai",
+        "open-source",
+        "careers",
+        "productivity",
+        "markdown",
+        "llm",
+        "resume"
+      ]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "ghsponsors",
+        "type": "payment-provider",
+        "address": "https://github.com/sponsors/adibas03",
+        "description": "GitHub Sponsors (one-time or monthly)."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "support",
+        "status": "active",
+        "name": "Support Jobstead's maintenance",
+        "description": "Any amount is welcome. Supports ongoing maintenance of the open-source Jobstead playbook, keeping the free hosted demo (jobstead.cloud) available, and continued development of the fit-check methodology.",
+        "amount": 0,
+        "currency": "USD",
+        "frequency": "monthly",
+        "channels": [
+          "ghsponsors"
+        ]
+      }
+    ]
+  }
+}

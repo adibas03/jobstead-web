@@ -1,7 +1,7 @@
 import { For, Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { ACCEPT, ACCEPT_LABEL, AttachmentError, MAX_FILES, fitsWith, isAccepted, readAttachment } from '../lib/files';
 import { addAttachment, removeAttachment, say, send, setDraft, state } from '../lib/store';
-import { IconAttach, IconMic, IconSend } from './Icons';
+import { IconAttach, IconClose, IconMic, IconSend } from './Icons';
 import { Tip } from './Tip';
 
 /* Web Speech API: progressive enhancement. The mic only renders if it exists. */
@@ -163,9 +163,11 @@ export default function Composer() {
       <Show when={fileError()}>
         <div class="bar" role="alert">
           <span class="grow">{fileError()}</span>
-          <button type="button" class="link" onClick={() => setFileError('')}>
-            dismiss
-          </button>
+          <Tip text="Dismiss">
+            <button type="button" class="icon-btn bare" aria-label="Dismiss" onClick={() => setFileError('')}>
+              <IconClose />
+            </button>
+          </Tip>
         </div>
       </Show>
       <div

@@ -774,6 +774,10 @@ svg.ico {
 .bar .grow {
   flex: 1;
 }
+/* A full-size icon button that doesn't make the bar taller. */
+.bar .icon-btn {
+  margin: -6px -8px -6px 0;
+}
 .composer {
   border: 2px solid var(--rule);
   border-radius: 2px;

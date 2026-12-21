@@ -40,16 +40,13 @@ export function isAccepted(file: File) {
 
 const asText = (name: string, text: string): ContentPart => ({ type: 'text', text: `Attached file "${name}":\n\n${text}` });
 
-/** "186k": rounded up, so a file just over the limit never reads as equal to it. */
-const kChars = (n: number) => `${Math.ceil(n / 1000)}k`;
-
 /**
  * A file over the limit is refused, never cut short: a partial file (above
  * all a partial Jobstead file) is worse than none. A file this large has
  * outgrown the demo, so the message also points to the user's own AI chat.
  */
-export const tooLongMessage = (name: string, chars: number) =>
-  `${name} is too long to send (${kChars(chars)} characters, limit ${kChars(MAX_TEXT_CHARS)}). ` +
+export const tooLongMessage = (name: string) =>
+  `${name} is too long. ` +
   'Paste the part you need instead, or continue in your personal AI chat (ChatGPT, Claude, Gemini or similar): ' +
   'paste your Jobstead file as the first message to carry on.';
 
@@ -101,6 +98,6 @@ export async function readAttachment(file: File): Promise<Attachment> {
   }
   text = text.trim();
   if (!text) throw new AttachmentError(`No text found in ${file.name}. Try pasting the text instead.`);
-  if (text.length > MAX_TEXT_CHARS) throw new AttachmentError(tooLongMessage(file.name, text.length));
+  if (text.length > MAX_TEXT_CHARS) throw new AttachmentError(tooLongMessage(file.name));
   return { name: file.name, parts: [asText(file.name, text)] };
 }

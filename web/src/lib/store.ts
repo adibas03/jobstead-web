@@ -267,6 +267,8 @@ async function run(userId: string) {
     if (i >= 0) set('messages', i, 'text', (t) => t + add);
   };
 
+  /** Roles this reply tagged: their decision buttons move here once it completes. */
+  const tagged = new Set<string>();
   const outcome = await streamChat(
     { request_id: user.requestId!, mode: 'chat', version: s.version || undefined, messages: wire() },
     s.mode === 'byok' ? byok() : null,
@@ -278,7 +280,8 @@ async function run(userId: string) {
       onTag: (ev) => {
         const i = idx(asst.id);
         if (i >= 0) set('messages', i, 'tags', (t) => [...t, ev.raw]);
-        handleTag(ev, asst.id);
+        handleTag(ev);
+        tagged.add(ev.role || '-');
       },
       onStatus: (st) => set('status', st),
     },
@@ -287,6 +290,7 @@ async function run(userId: string) {
   flush();
 
   if (outcome.ok) {
+    followRoles(tagged, asst.id);
     patch(asst.id, { state: 'done', truncated: outcome.truncated });
     patch(userId, { state: 'done' });
     say(outcome.truncated ? 'Jobstead replied, but the reply was cut off at the length limit.' : 'Jobstead replied.');
@@ -319,7 +323,25 @@ const STATUS_FOR: Partial<Record<Outcome, TrackerStatus>> = {
   skip_recommended: 'Skip rec.',
 };
 
-function handleTag(ev: TagEvent, msgId: string) {
+/**
+ * The "I applied / I skipped" buttons follow their role: they sit under the
+ * latest completed reply about it (a revision, the cover letter), not the
+ * first one, which scrolls away. Once a choice is made, the "Recorded" note
+ * stays where it was made.
+ */
+function followRoles(roles: Set<string>, msgId: string) {
+  set(
+    'roles',
+    produce((all) => {
+      for (const role of roles) {
+        const r = all[role];
+        if (r?.token && !r.choice) r.msgId = msgId;
+      }
+    }),
+  );
+}
+
+function handleTag(ev: TagEvent) {
   const role = ev.role || '-';
   set(
     'roles',
@@ -330,10 +352,7 @@ function handleTag(ev: TagEvent, msgId: string) {
       if (ev.url) r.url = ev.url;
       const st = STATUS_FOR[ev.event];
       if (st && !r.choice) r.status = st;
-      if (ev.feedback_token) {
-        r.token = ev.feedback_token; // a later (resolved) token replaces the earlier one
-        r.msgId ??= msgId;
-      }
+      if (ev.feedback_token) r.token = ev.feedback_token; // a later (resolved) token replaces the earlier one
     }),
   );
   saveRole(role);

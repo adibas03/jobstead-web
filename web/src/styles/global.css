@@ -92,6 +92,9 @@ textarea {
 button {
   cursor: pointer;
 }
+.cursor {
+  cursor: pointer;
+}
 :is(button, a, select, input, textarea, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;

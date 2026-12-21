@@ -10,8 +10,6 @@
 name: Deploy site
 
 on:
-  pull_request:
-    branches: [master]
   push:
     branches: [master]
     paths: ['web/**', 'shared/**', 'package-lock.json', '.github/workflows/pages.yml']

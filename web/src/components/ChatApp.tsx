@@ -339,10 +339,10 @@ export default function ChatApp() {
             <IconBack />
           </button>
         </Tip>
-        <span class="wide">
+        <span class="wide cursor" onClick={() => setView('home')}>
           <Lockup height={30} />
         </span>
-        <span class="narrow">
+        <span class="narrow cursor"  onClick={() => setView('home')}>
           <Mark size={30} />
         </span>
         <span class="demo-tag">demo</span>

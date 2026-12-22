@@ -15,7 +15,7 @@ ALLOWED_ORIGINS = "https://jobstead.cloud,https://adibas03.github.io,http://loca
 # Shared (free trial) provider: any OpenAI-compatible endpoint.
 # SHARED_API_KEY is a secret: `wrangler secret put SHARED_API_KEY`.
 SHARED_BASE_URL = "https://api.anthropic.com/v1"
-SHARED_MODEL = "claude-sonnet-5-5"
+SHARED_MODEL = "claude-sonnet-5-6"
 SHARED_MAX_TOKENS = "6000"
 # Reply cap for "Download my file": the export rewrites the whole Jobstead.md
 # (~13k tokens), so it needs much more room than a chat reply.
